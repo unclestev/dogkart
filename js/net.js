@@ -70,7 +70,7 @@ export class NetRace {
 }
 
 // ---------- the line to the server ----------
-const LIVE = '';                                                          // the room server's address, wss://…; empty = not online yet, and Online stays hidden
+const LIVE = 'wss://dogkart-rooms.sfailla.workers.dev';                                                          // the room server's address, wss://…; empty = not online yet, and Online stays hidden
 const local = /^(localhost|127\.0\.0\.1)$/.test(globalThis.location?.hostname || ''), ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 export const SERVER = local ? 'ws://localhost:8788' : LIVE;
 const rnd = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), q => ABC[q % 32]).join('');

@@ -17,13 +17,11 @@ A small Cloudflare Worker that connects up to 8 racers in a private room of Dog 
 
 Then open the game at http://localhost:8020: on localhost it always uses `ws://localhost:8788`. No Cloudflare account is needed. Test players: `node tools/room-bot.mjs <CODE> 3`.
 
-## Putting it online (not done yet; the owner does this)
+## Online since 2026-12-24
 
-In the Cloudflare dashboard, in the account that has `explorer3d-rooms`, as a new Worker. Nothing that exists there is changed:
-1. **Workers & Pages -> Create application -> GitHub**, repository `dogkart`.
-2. Name `dogkart-rooms`, no build command, deploy command `npx wrangler deploy --config rooms/wrangler.toml`.
+At `wss://dogkart-rooms.sfailla.workers.dev` (`LIVE` in `js/net.js`; empty it to hide Friends in the game). Set up by the owner in the Cloudflare dashboard, in the account that has `explorer3d-rooms`: **Workers & Pages -> Create application -> GitHub**, repository `dogkart`, name `dogkart-rooms`, no build command, deploy command `npx wrangler deploy --config rooms/wrangler.toml`.
 
-Then set `LIVE` in `js/net.js` to `wss://dogkart-rooms.sfailla.workers.dev` (already allowed in `index.html`) and push. While `LIVE` is empty the Friends button is hidden on the public site. After that, a push to `main` deploys the server again; a race going on at that moment is lost.
+A push to `main` deploys it again; a race going on at that moment is lost.
 
 ## Free plan
 
