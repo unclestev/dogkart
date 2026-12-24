@@ -60,7 +60,7 @@ export function createView(canvas, opt) {
   function capture() { prev = G.karts.map(K => ({ x: K.x, y: K.y, z: K.z, hd: K.hd, vd: K.vd })); was.clear(); for (const s of G.shots) was.set(s.id, { x: s.x, y: s.y, z: s.z }); }
   /** Online: a kart turned out to be somewhere else than guessed. Shows it sliding there instead of jumping. */
   function nudge(i, x, y, z, hd) { const r = racers[i]; if (!r) return; r.nx += x; r.ny += y; r.nz += z; r.nh += hd; if (Math.hypot(r.nx, r.nz) > 14) r.nx = r.ny = r.nz = r.nh = 0; }
-  function resize() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; R.setPixelRatio(ratio); R.setSize(w, h, false); cam.aspect = w / h; pm.uniforms.h.value = h * ratio * .8; }
+  function resize() { const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; R.setPixelRatio(ratio); R.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); pm.uniforms.h.value = h * ratio * .8; }
   addEventListener('resize', resize);
 
   function events() { for (const e of G.ev) { const K = G.karts[e.k], m = K && racers[e.k], mine = e.k === view.focus; switch (e.type) {
