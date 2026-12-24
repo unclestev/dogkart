@@ -14,7 +14,7 @@ export const ROUTES = {
     ],
   },
   addison: {
-    name: 'Addison', place: 'Addison, Illinois', lap: 1650,
+    name: 'Addison', place: 'Addison, Illinois', lap: 2050,
     via: [
       { p: [41.93845, -88.00337] },                 // Lake St at Mill Rd
       { p: [41.93191, -87.98868] },                 // Addison Rd
@@ -25,7 +25,7 @@ export const ROUTES = {
     ],
   },
   bensenville: {
-    name: 'Bensenville', place: 'Bensenville, Illinois', lap: 1550,
+    name: 'Bensenville', place: 'Bensenville, Illinois', lap: 2000,
     via: [
       { p: [41.94594, -87.93961] },                 // York Rd at Jefferson St
       { p: [41.95690, -87.93962] },                 // Main St, beside the railroad
@@ -36,7 +36,7 @@ export const ROUTES = {
     ],
   },
   oswego: { // owner asked for downtown and Oswego High School (2026-12-24)
-    name: 'Oswego', place: 'Oswego, Illinois', lap: 1650,
+    name: 'Oswego', place: 'Oswego, Illinois', lap: 2050,
     via: [
       { p: [41.683481, -88.352693] },               // Washington St at Main St, downtown
       { p: [41.685103, -88.351266] },               // Main St to Jefferson St
@@ -46,7 +46,7 @@ export const ROUTES = {
     ],
   },
   yorkville: {
-    name: 'Yorkville', place: 'Yorkville, Illinois', lap: 1650,
+    name: 'Yorkville', place: 'Yorkville, Illinois', lap: 2000,
     via: [
       { p: [41.64136, -88.44694] },                 // Bridge St, about to cross the Fox River
       { p: [41.64897, -88.44576] },                 // Somonauk St

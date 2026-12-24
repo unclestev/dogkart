@@ -5,7 +5,7 @@ Kart racing with dogs, on courses that follow real roads. Runs in the browser: p
 **Play:** https://unclestev.github.io/dogkart/
 
 - **Dogs:** 13 breeds, each with its own speed, pickup, handling, weight and off-road grip.
-- **Courses:** Spring Lake (Traverse City, MI) is playable. Addison, Bensenville, Oswego and Yorkville (IL) have routes chosen: see `docs/routes.svg`.
+- **Courses:** Spring Lake (Traverse City, MI), Addison, Bensenville, Oswego and Yorkville (IL). Map: `docs/routes.svg`.
 - **Modes:** race against 7 computer dogs, or time trial. Online rooms are planned.
 
 ## Working on it
@@ -20,6 +20,8 @@ No build step. Serve the folder (`python -m http.server 8020`) and open it. Test
 | `js/input.js`, `js/audio.js`, `js/main.js` | Controls, sound, menus and race display |
 | `tools/routes.mjs`, `tools/extras.mjs` | Which real roads each course follows; its jumps, boosts and items |
 | `tools/build-tracks.mjs` | Builds a course: `node tools/build-tracks.mjs springlake` |
+| `js/town.js`, `js/landmarks.js` | Town scenery and landmark models (`tools/landmark-view.html` shows them) |
+| `tools/tour.html` | Contact sheet of a course (`?c=oswego&at=0,.1&h=45`) |
 | `tools/dog-view.html` | Viewer for the dog models (`?dog=mutt&yaw=0.5`) |
 
 Map data © OpenStreetMap contributors, available under the Open Database License. Ground heights: Open-Meteo (Copernicus DEM). 3D: three.js (MIT, `vendor/three`).

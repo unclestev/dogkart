@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Landmark viewer</title><style>body{margin:0;overflow:hidden;background:#a9c6d3;font:700 13px sans-serif}div{position:absolute;transform:translateX(-50%);white-space:nowrap}</style><body><script type="module">
+// ?only=school,church  &yaw=0.5  &notext=1
+import * as THREE from '../vendor/three/three.module.min.js'; import { LANDMARKS } from '../js/landmarks.js';
+const q = new URLSearchParams(location.search), only = q.get('only'), yaw = +(q.get('yaw') ?? .5), list = only ? only.split(',').filter(n => LANDMARKS[n]) : Object.keys(LANDMARKS), cols = only ? Math.min(3, list.length) : 6, rows = Math.ceil(list.length / cols);
+const TEXT = { school: 'TOWN HIGH SCHOOL', schoolold: 'OLD SCHOOLHOUSE', stadium: 'HOME OF THE HOUNDS', townhall: 'VILLAGE HALL', courthouse: 'COUNTY COURTHOUSE', library: 'PUBLIC LIBRARY', church: 'ST. BERNARD', firehouse: 'FIRE DEPT', depot: 'RAIL STATION', theater: 'NOW SHOWING', museum: 'HISTORY MUSEUM', watertower: 'ANYTOWN', gazebo: 'BANDSTAND', playground: 'DOG PARK', icecream: 'ICE CREAM', hotdogs: 'HOT DOGS', diner: 'DINER', gasstation: 'FUEL & SNACKS', fountain: 'PARK', whitewater: 'RAPIDS' };
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement); r.setScissorTest(true);
+const s = new THREE.Scene(); s.background = new THREE.Color('#a9c6d3'); s.add(new THREE.HemisphereLight('#dff0ff', '#7c8a56', 1.55)); const sun = new THREE.DirectionalLight('#fff0cf', 2.3); sun.position.set(.55, .8, .35); s.add(sun);
+const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .82, metalness: 0 });
+const board = g => { const c = document.createElement('canvas'); c.width = Math.round(128 * g.w / g.h); c.height = 128; const x = c.getContext('2d'); x.fillStyle = g.bg; x.fillRect(0, 0, c.width, 128); x.fillStyle = g.fg; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '800 84px sans-serif'; x.fillText(g.t, c.width / 2, 70, c.width - 20); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const m = new THREE.Mesh(new THREE.PlaneGeometry(g.w, g.h), new THREE.MeshBasicMaterial({ map: t })); m.position.set(g.x, g.y, g.z); return m; };
+const w = innerWidth / cols, h = innerHeight / rows, c = new THREE.PerspectiveCamera(24, w / h, .5, 2000);
+list.forEach((name, i) => {
+  const L = LANDMARKS[name]({ t: q.get('notext') ? '' : TEXT[name] || '' }), geo = L.b.geometry(), root = new THREE.Group(), turn = new THREE.Group();
+  turn.add(new THREE.Mesh(geo, mat), ...L.signs.map(board)); turn.rotation.y = -yaw; root.add(turn);
+  const disc = new THREE.Mesh(new THREE.CircleGeometry(Math.hypot(L.w, L.d) * .55, 48).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ color: '#9fce72', polygonOffset: true, polygonOffsetFactor: 2, polygonOffsetUnits: 2 })); disc.position.y = -.02; root.add(disc); s.add(root);
+  // fit the model into its cell
+  geo.computeBoundingBox(); const bb = geo.boundingBox, top = bb.max.y, mid = new THREE.Vector3(0, top * .45, 0), dir = new THREE.Vector3(0, .34, 1).normalize(), pts = [];
+  for (const x of [bb.min.x, bb.max.x]) for (const y of [0, top]) for (const z of [bb.min.z, bb.max.z]) pts.push(new THREE.Vector3(x, y, z).applyAxisAngle(new THREE.Vector3(0, 1, 0), -yaw));
+  let d = 4; for (; d < 600; d *= 1.04) { c.position.copy(mid).addScaledVector(dir, d); c.lookAt(mid); c.updateMatrixWorld(); if (pts.every(p => { const v = p.clone().project(c); return Math.abs(v.x) < .95 && Math.abs(v.y) < .88; })) break; }
+  const x = (i % cols) * w, y = innerHeight - (Math.floor(i / cols) + 1) * h; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.render(s, c); s.remove(root);
+  const e = document.createElement('div'); e.textContent = `${name}  ${L.w} x ${L.d}  ${L.b.i.length / 3} tris`; e.style.cssText = `left:${x + w / 2}px;top:${Math.floor(i / cols) * h + 4}px`; document.body.append(e);
+});
+document.title = 'ready';
+</script>

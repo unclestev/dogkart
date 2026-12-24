@@ -12,7 +12,7 @@ for (const [id, r] of Object.entries(ROUTES)) {
   const h = [];
   for (let i = 0; i < la.length; i += 100) {
     const q = await fetch(`https://api.open-meteo.com/v1/elevation?latitude=${la.slice(i, i + 100)}&longitude=${lo.slice(i, i + 100)}`);
-    if (!q.ok) throw new Error(id + ' ' + q.status); h.push(...(await q.json()).elevation); await new Promise(r => setTimeout(r, 400));
+    if (q.status === 429) { await new Promise(r => setTimeout(r, 21000)); i -= 100; continue; } if (!q.ok) throw new Error(id + " " + q.status); h.push(...(await q.json()).elevation); await new Promise(r => setTimeout(r, 1500));
   }
   fs.writeFileSync(new URL(`./elev/${id}.json`, import.meta.url), JSON.stringify({ n: N, x0, x1, z0, z1, h }));
   console.log(id, 'min', Math.min(...h), 'max', Math.max(...h));

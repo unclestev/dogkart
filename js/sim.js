@@ -4,7 +4,7 @@ import { clamp, approach, wrapA, dsin, dcos, datan2, dsqrt, makeRng, PI } from '
 import { DOGS } from './dogs.js';
 import { HW } from './track.js';
 
-export const RULES = '1';                // bump when a change would alter how a race plays out
+export const RULES = '2';                // bump when a change would alter how a race plays out
 export const TICK = 1 / 60, LAPS = 3, COUNT = 3.6, GRAV = 24;
 export const CLASSES = [{ id: 'puppy', name: 'Puppy', k: .84, ai: .90 }, { id: 'good', name: 'Good Dog', k: 1, ai: .955 }, { id: 'show', name: 'Best in Show', k: 1.12, ai: .995 }];
 export const ITEMS = ['ball', 'squeaky', 'mud', 'zoom', 'zoom3', 'cone', 'bark', 'squirrel'];
@@ -29,7 +29,7 @@ export function createRace(T, seed, racers, opts = {}) {
     const row = Math.floor(k / 2), i = -5 - row * 3 - (k % 2), lat = k % 2 ? 2.6 : -2.6, p = T.pos(i, lat), idx = ((i % T.n) + T.n) % T.n;
     G.karts.push({
       k, dog: r.dog, human: !!r.human, st: dogStats(r.dog), x: p.x, z: p.z, y: p.y, vy: 0, hd: T.hd[idx], vd: T.hd[idx], v: 0, i: idx, f: 0, lat, gy: p.y, prog: i * T.ds, lap: 0, best: 0, lapT: 0, laps: [],
-      air: 0, airT: 0, trick: 0, drift: 0, charge: 0, hop: 0, boost: 0, boostK: 0, spin: 0, spinDir: 1, squash: 0, inv: 0, cone: 0, slip: 0, off: false, wall: 0,
+      air: 0, airT: 0, glide: 0, trick: 0, drift: 0, charge: 0, hop: 0, boost: 0, boostK: 0, spin: 0, spinDir: 1, squash: 0, inv: 0, cone: 0, slip: 0, off: false, wall: 0,
       item: null, count: 0, roll: 0, bones: 0, gear: 1, rpm: 0, shift: 0, gasT: 0, stall: 0, place: k + 1, done: 0, steer: 0, prevDrift: false, prevItem: false,
       ai: { lane: (rng() - .5) * 3, skill: rng(), use: 0, wob: rng() * 6, stuck: 0 },
     });
@@ -76,7 +76,7 @@ function kart(G, K, I, dt) {
   if (spun) { K.spin -= dt; gas = 0; steer = 0; if (K.spin <= 0) { K.spin = 0; K.inv = 1.6; } }
   K.steer = steer;
   // speed
-  const ground = K.air === 0; K.off = ground && Math.abs(K.lat) > HW + .3;
+  const ground = K.air === 0; K.off = ground && Math.abs(K.lat) > HW + .3 && !T.bridge[K.i];
   let top = S.vmax * G.cls.k * (1 + K.bones * .006), acc = S.acc;
   if (!K.human) { top *= G.cls.ai * K.ai.pace; acc *= .97; }
   if (T.dirt[K.i] && !K.boost) top *= .90 + S.off * .10;
@@ -107,10 +107,10 @@ function kart(G, K, I, dt) {
       const into = steer * K.drift; w = K.drift * S.turn * (.62 + .56 * into); K.v -= K.v * .008 * dt;
       const was = tier(K); K.charge += dt * (.75 + .6 * Math.max(0, into)) * S.mini; const now = tier(K); if (now > was) emit(G, 'spark', K, { n: now });
     } else w = steer * S.turn * (1 - .16 * clamp(sp / S.vmax, 0, 1.2)) * (K.off ? .9 : 1);
-  } else if (!spun) w = steer * .35;
+  } else if (!spun) w = steer * (K.glide ? .8 : .35);
   K.prevDrift = I.drift;
   K.hd = wrapA(K.hd - w * grip * (K.v < 0 ? -1 : 1) * dt);                // + steer is right, which lowers the angle
-  const slide = K.drift ? 5.2 : ground ? 11 : 0; K.vd = wrapA(K.vd + wrapA(K.hd - K.vd) * Math.min(1, slide * dt));
+  const slide = K.drift ? 5.2 : ground ? 11 : K.glide ? 4 : 0; K.vd = wrapA(K.vd + wrapA(K.hd - K.vd) * Math.min(1, slide * dt));
   K.x += dsin(K.vd) * K.v * dt; K.z += dcos(K.vd) * K.v * dt;
   // where on the course
   const pi = K.i; T.locate(K.x, K.z, K.i, loc); let di = loc.i - pi; if (di > T.n / 2) di -= T.n; if (di < -T.n / 2) di += T.n;
@@ -124,10 +124,13 @@ function kart(G, K, I, dt) {
   }
   // height, ramps, jumps
   const g0 = K.gy; K.gy = loc.y + T.rampH(K.i, K.f, K.lat);
+  if (K.air === 0 && T.gap[K.i]) {                                         // off the river ramp: always enough speed, and the arc is sized to reach the far bank
+    const left = ((T.gapAt[1] - K.i + T.n) % T.n + 7) * T.ds; K.v = Math.max(K.v, 27); K.air = 1; K.airT = 0; K.trick = 0; K.y = g0; const t = left / K.v; K.vy = 8.5; K.glide = 2 * (K.vy * t + Math.max(0, g0 - T.py[(T.gapAt[1] + 7) % T.n])) / (t * t); emit(G, 'glide', K); if (K.drift) endDrift(G, K, false);
+  }
   if (K.air === 0) {
     if (g0 - K.gy > .7 && K.v > 8) { K.air = 1; K.airT = 0; K.trick = 0; K.vy = Math.min(9.5, 2.6 + K.v * .20); K.y = g0; emit(G, 'jump', K); if (K.drift) endDrift(G, K, false); } else { K.y = K.gy; K.vy = 0; }
   }
-  if (K.air) { K.airT += dt; K.vy -= GRAV * dt; K.y += K.vy * dt; if (K.y <= K.gy && K.airT > .06) { K.y = K.gy; K.air = 0; K.vy = 0; emit(G, 'land', K, { t: K.airT }); if (K.trick) { addBoost(K, .75, .6); emit(G, 'boost', K); } K.trick = 0; } }
+  if (K.air) { K.airT += dt; K.vy -= (K.glide || GRAV) * dt; K.y += K.vy * dt; if (T.gap[K.i]) { K.v = Math.max(K.v, 18); K.y = Math.max(K.y, K.gy + .5); } else if (K.y <= K.gy && K.airT > .06) { K.y = K.gy; K.air = 0; K.glide = 0; K.vy = 0; emit(G, 'land', K, { t: K.airT }); if (K.trick) { addBoost(K, .75, .6); emit(G, 'boost', K); } K.trick = 0; } }
   if (ground) for (const p of G.pads) { const q = (K.i - p.i + T.n) % T.n; if (q < 3 && Math.abs(K.lat - p.lat) < 2.3 && K.boost < .8) { addBoost(K, 1.0, 1); emit(G, 'pad', K); } }
   // slipstream
   let tow = false; if (sp > 18) for (const O of G.karts) if (O !== K) { const dx = O.x - K.x, dz = O.z - K.z, a = dx * dsin(K.hd) + dz * dcos(K.hd), b = Math.abs(dx * dcos(K.hd) - dz * dsin(K.hd)); if (a > 3 && a < 14 && b < 1.7) { tow = true; break; } }
