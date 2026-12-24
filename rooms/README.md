@@ -21,7 +21,7 @@ Then open the game at http://localhost:8020: on localhost it always uses `ws://l
 
 At `wss://dogkart-rooms.sfailla.workers.dev` (`LIVE` in `js/net.js`; empty it to hide Friends in the game). Set up by the owner in the Cloudflare dashboard, in the account that has `explorer3d-rooms`: **Workers & Pages -> Create application -> GitHub**, repository `dogkart`, name `dogkart-rooms`, no build command, deploy command `npx wrangler deploy --config rooms/wrangler.toml`.
 
-A push to `main` deploys it again; a race going on at that moment is lost.
+A push to `main` deploys it again; a race going on at that moment is lost. If a push starts no build, check that Cloudflare's GitHub app is allowed into `dogkart` (Worker -> Settings -> Build -> Manage).
 
 ## Free plan
 
