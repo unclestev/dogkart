@@ -3,8 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<!-- Only this site's own scripts may run (same rule as the arcade). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' wss://dogkart-rooms.sfailla.workers.dev ws://localhost:8788; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- Only this site's own scripts may run (same rules as the arcade, which shares this address and its sign-in: keep them this strict).
+     Pictures from https and wss: are for the arcade's leaderboard (players' pictures, Nostr relays). -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss: https://arcade-referee.sfailla.workers.dev ws://localhost:8788; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0f6b42">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -51,6 +53,7 @@
       <button class="sign go" id="bRace">Race</button>
       <button class="sign" id="bTrial">Time trial</button>
       <button class="sign" id="bOnline" hidden>Friends</button>
+      <button class="sign" id="bScores" hidden>Best times</button>
       <button class="sign alt" id="bSet">Controls</button>
     </nav>
   </section>
@@ -84,9 +87,9 @@
     <div class="cols"><div class="opts" id="opts"></div><div class="help" id="help"></div></div>
   </section>
   <section id="pause" hidden><h2 class="sign" id="pTitle">Paused</h2><nav><button class="sign go" id="bResume">Resume</button><button class="sign" id="bRestart">Restart</button><button class="sign alt" id="bQuit">Quit to menu</button></nav></section>
-  <section id="results" hidden><h2 class="sign" id="rTitle">Results</h2><ol id="rList"></ol><p id="rNote"></p><nav><button class="sign go" id="bAgain">Race again</button><button class="sign alt" id="bMenu">Menu</button></nav></section>
+  <section id="results" hidden><h2 class="sign" id="rTitle">Results</h2><ol id="rList"></ol><p id="rNote"></p><div id="rPost" hidden></div><nav><button class="sign go" id="bAgain">Race again</button><button class="sign alt" id="bMenu">Menu</button></nav></section>
 </main>
 <div id="load">Loading</div>
-<footer id="credit"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors</a></footer>
+<footer id="credit"><a href="../arcade/" id="cArcade" hidden>UncleStev Arcade</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors</a></footer>
 </body>
 </html>

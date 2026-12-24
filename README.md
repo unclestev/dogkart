@@ -6,7 +6,7 @@ Kart racing with dogs, on courses that follow real roads. Runs in the browser: p
 
 - **Dogs:** 13 breeds, each with its own speed, pickup, handling, weight and off-road grip.
 - **Courses:** Spring Lake (Traverse City, MI), Addison, Bensenville, Oswego and Yorkville (IL). Map: `docs/routes.svg`.
-- **Modes:** race against 7 computer dogs, a time trial, or up to 8 friends in a private room with a code.
+- **Modes:** race against 7 computer dogs, a time trial, or up to 8 friends in a private room with a code. Time trials can be posted to the UncleStev Arcade's verified leaderboards.
 
 ## Working on it
 

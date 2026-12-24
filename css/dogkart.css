@@ -44,6 +44,10 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:4px 10px;align-items:center;f
 #rNote{color:#fff;font-size:17px;text-align:center}
 #credit{position:absolute;right:var(--r);bottom:4px;font-size:11px;font-weight:600}#credit a{color:#13291e;background:rgba(255,255,255,.72);padding:3px 7px 1px;border-radius:5px;text-decoration:none}
 #load{position:absolute;inset:0;display:grid;place-items:center;background:var(--green);color:#fff;font-size:28px;font-weight:800;z-index:9}
+/* ---- the arcade's leaderboard panel (kit/arcade.css), in this game's colours ---- */
+:root{--ax-scrim:rgba(20,34,28,.62);--ax-panel:#f3faf8;--ax-panel-2:#ffffff;--ax-line:#b9cfd0;--ax-ink:#17201b;--ax-muted:#4b6163;--ax-accent:#0f6b42;--ax-accent-ink:#fff;--ax-cool:#0f6b42;--ax-gold:#8a5a00;--ax-good:#0a6b3c;--ax-bad:#b3261e;--ax-head-font:"Overpass","Segoe UI",sans-serif;--ax-body-font:"Overpass","Segoe UI",sans-serif}
+.ax-modal{font-size:16px!important;touch-action:pan-y;-webkit-user-select:text;user-select:text}.ax-sheet{touch-action:pan-y}
+#rPost{background:#f3faf8;color:var(--ink);border-radius:14px;padding:10px 14px;width:min(460px,92vw);font-size:15px}#rPost input,.ax-sheet .ax-field input{background:#fff;color:var(--ink);box-shadow:inset 0 0 0 1px #7f9c9e}#rPost input{-webkit-user-select:text;user-select:text;touch-action:manipulation}
 /* ---- rooms ---- */
 .join{display:grid;gap:12px;width:min(520px,100%);margin:auto}.join label{display:grid;gap:5px;font-size:16px}.join input{font:inherit;font-size:22px;color:inherit;background:#fff;border:0;border-radius:11px;padding:10px 14px 7px;min-height:50px;width:100%;box-shadow:inset 0 0 0 2px #7f9c9e;-webkit-user-select:text;user-select:text;touch-action:manipulation}#fCode{text-transform:uppercase;letter-spacing:.06em}.join .say{min-height:1.3em;font-size:16px}
 #lobby header .sign{white-space:nowrap}#lobby h2 b{letter-spacing:.05em;-webkit-user-select:text;user-select:text}#lobby .cols{flex:1;align-content:start}#lobby .opts select,#lobby .opts button{max-width:62%}#lobby .opts select:disabled{opacity:1;box-shadow:none;background:none;appearance:none;text-align:right;color:inherit}

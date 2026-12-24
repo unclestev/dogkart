@@ -2,17 +2,18 @@ import { DOGS, dogIndex } from './dogs.js';
 import { COURSES } from './courses.js';
 import { OUTLINES } from './outlines.js';
 import { loadTrack } from './track.js';
-import { createRace, step, packInput, TICK, CLASSES, COUNT, ITEMS } from './sim.js';
+import { createRace, step, copyRace, packInput, RULES, TICK, CLASSES, COUNT, ITEMS } from './sim.js';
 import { createView, makePictures } from './view.js';
 import { input, settings, saveSettings, bindTouch, poll, resetGear, setupWheel, cancelWizard, rumble } from './input.js';
 import * as snd from './audio.js';
+import { encodeReplay, scoreOf } from './replay.js';
 import { NetRace, Room, SERVER, newCode, pretty, cleanCode, lastRoom } from './net.js';
 
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const Q = new URLSearchParams(location.search), low = Q.get('low') === '1' || (matchMedia('(pointer: coarse)').matches && Q.get('low') !== '0');
 const pref = (() => { try { return JSON.parse(localStorage.getItem('dogkart') || '{}'); } catch { return {}; } })(), savePref = () => { try { localStorage.setItem('dogkart', JSON.stringify(pref)); } catch { /* private mode */ } };
-const sel = { dog: dogIndex(pref.dog || 'mutt'), cls: pref.cls ?? 0, course: COURSES.some(c => c.id === Q.get('course')) ? Q.get('course') : 'springlake', trial: false };
-const tracks = {}; let G = null, view, pics, screen = 'title', stack = [], mode = 'demo', me = 0, acc = 0, last = 0, msgT = 0, rollT = 0, wrong = 0, endT = 0, mapBg = null, room = null, net = null, queue = [], turnNo = 0, lostT = 0;
+const sel = { dog: dogIndex(pref.dog || 'mutt'), cls: pref.cls ?? 0, course: [Q.get('course'), Q.get('mode')].find(v => COURSES.some(c => c.id === v)) || 'springlake', trial: false };
+const tracks = {}; let G = null, view, pics, screen = 'title', stack = [], mode = 'demo', me = 0, acc = 0, last = 0, msgT = 0, rollT = 0, wrong = 0, endT = 0, mapBg = null, room = null, net = null, queue = [], turnNo = 0, lostT = 0, arcade = null, run = null, tape = [];
 const seedHex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${(Math.floor(s * 100) / 100).toFixed(2)}`; };
 async function track(id) { return tracks[id] ||= loadTrack((await import(`./tracks/${id}.js`)).default); }
@@ -47,8 +48,25 @@ function buildSettings() {
 async function demo(then = 'title') { const turn = ++turnNo; mode = 'demo'; net = null; stack = []; $('hud').hidden = true; const T = await track('springlake'); if (turn !== turnNo) return; const o = DOGS.map((_, i) => i).sort(() => Math.random() - .5).slice(0, 8); if (!o.includes(sel.dog)) o[3] = sel.dog; G = createRace(T, seedHex(), o.map(d => ({ dog: d })), { cls: 1, laps: 99 }); for (let i = 0; i < 60 * 9; i++) step(G, []); me = o.indexOf(sel.dog); view.load(G, me); snd.engine(0, 0, 0, false); snd.music(true, 1); show(then); }
 async function start() {
   const turn = ++turnNo, T = await track(sel.course); if (turn !== turnNo) return; net = null; const others = DOGS.map((_, i) => i).filter(i => i !== sel.dog); for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
-  const field = sel.trial ? [{ dog: sel.dog, human: true }] : [...others.slice(0, 7).map(d => ({ dog: d })), { dog: sel.dog, human: true }]; me = field.length - 1; G = createRace(T, seedHex(), field, { cls: sel.cls, trial: sel.trial }); view.load(G, me); raceOn(T);
+  const field = sel.trial ? [{ dog: sel.dog, human: true }] : [...others.slice(0, 7).map(d => ({ dog: d })), { dog: sel.dog, human: true }]; me = field.length - 1; G = createRace(T, seedHex(), field, { cls: sel.cls, trial: sel.trial }); rank(T, field); view.load(G, me); raceOn(T);
 }
+// ---------- the arcade's leaderboards (time trials) ----------
+/** The arcade lives next door on the same site. Without it (a local copy, say) the game simply has no leaderboards. */
+async function openArcade() {
+  try {
+    const at = f => new URL('../arcade/' + f, document.baseURI).href, { createArcade } = await import(at('kit/arcade.js')), a = createArcade('dogkart', { rules: RULES, onOpen: () => pause() });
+    const css = el('link'); css.rel = 'stylesheet'; css.href = at('kit/arcade.css'); document.head.prepend(css); arcade = a; $('bScores').hidden = $('cArcade').hidden = false; $('bScores').onclick = () => arcade.openSheet('board', sel.course);
+  } catch (e) { console.info('No arcade here:', e.message); }
+}
+/** A trial that can be posted needs the referee's seed; it may come a moment after the countdown began. */
+function rank(T, field) {
+  run = null; tape = []; $('rPost').hidden = true; if (!sel.trial || !arcade) return; const g = G, r = arcade.newRun(sel.course, seed => { if (G !== g || G.tick > 90) return false; copyRace(G, createRace(T, seed, field, { cls: sel.cls, trial: true })); tape = []; return true; }); run = r; copyRace(G, createRace(T, r.seed, field, { cls: sel.cls, trial: true }));
+}
+function postPanel() {
+  const K = G.karts[me], show = !!(run && G.trial && K.done && tape.length); $('rPost').hidden = !show; if (!show) return; const r = run, inputs = tape, cls = sel.cls, dog = K.dog, C = COURSES.find(c => c.id === r.board);
+  arcade.showResult($('rPost'), { run: r, score: scoreOf(inputs.length), stats: { lap: Math.round(K.best * 60) }, replay: () => encodeReplay({ board: r.board, seed: r.seed, dog, cls, inputs }), shareText: ok => `${fmt(K.done)} around ${C.name} with my ${DOGS[dog].name} in Dog Kart${ok ? ' (verified)' : ''}!` });
+}
+
 function raceOn(T) {
   mode = 'race'; acc = 0; lostT = 0; $('hLine').hidden = true; endT = 0; wrong = 0; resetGear(); snd.unlock(); snd.music(true, 1); drawMapBg(T); $('hud').hidden = false; $('hGear').hidden = !settings.manual; stack = []; show(''); document.activeElement?.blur(); shown = {}; if (low && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screenOrientationLock()).catch(() => {});
 }
@@ -59,7 +77,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) { if 
 function results() {
   if (screen === 'results') return; const K = G.karts[me], o = G.karts.slice().sort((a, b) => a.place - b.place); $('rTitle').textContent = G.trial ? 'Time trial' : ['', 'First place! Good dog!', 'Second place', 'Third place'][K.place] || `You finished ${K.place}th`;
   $('bAgain').textContent = net ? 'Back to the room' : 'Race again'; $('bMenu').textContent = net ? 'Leave' : 'Menu'; const key = `${sel.course}:${G.trial ? 'trial' : sel.cls}`, best = (pref.best ||= {}); let note = 'Best lap ' + fmt(K.best); if (G.trial) { const was = best[key]; if (!was || K.done < was) { best[key] = K.done; savePref(); note += was ? `. New record, ${fmt(was - K.done)} faster!` : '. First record set.'; } else note += `. Record ${fmt(was)}`; } $('rNote').textContent = note;
-  $('rList').replaceChildren(...o.map(k => { const li = el('li', k.k === me ? 'me' : ''), im = el('img'); im.src = pics.dogs[DOGS[k.dog].id]; im.alt = ''; li.append(el('span', '', k.place), im, el('span', '', net?.go.grid[k.k].n || DOGS[k.dog].name), el('span', '', fmt(k.done || 0))); return li; })); $('hud').hidden = true; show('results');
+  $('rList').replaceChildren(...o.map(k => { const li = el('li', k.k === me ? 'me' : ''), im = el('img'); im.src = pics.dogs[DOGS[k.dog].id]; im.alt = ''; li.append(el('span', '', k.place), im, el('span', '', net?.go.grid[k.k].n || DOGS[k.dog].name), el('span', '', fmt(k.done || 0))); return li; })); $('hud').hidden = true; postPanel(); show('results');
 }
 
 // ---------- racing friends ----------
@@ -130,13 +148,13 @@ function navigate(p) { const scope = $(screen), all = [...scope.querySelectorAll
 function cycle(s, d) { s.selectedIndex = (s.selectedIndex + d + s.options.length) % s.options.length; s.dispatchEvent(new Event('change')); }
 
 function frame(now) {
-  requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!G) return; input.counting = G.phase === 'count'; const p = poll(dt, mode === 'race' && !screen); if (screen) navigate(p); if (p.pause) { if (mode === 'paused' && screen === 'pause') resume(); else if (screen && screen !== 'pause' && screen !== 'results' && stack.length) back(); else pause(); }
+  requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!G) return; input.counting = G.phase === 'count'; const p = poll(dt, mode === 'race' && !screen); if (arcade?.isSheetOpen()) { p.pause = 0; } else if (screen) navigate(p); if (p.pause) { if (mode === 'paused' && screen === 'pause') resume(); else if (screen && screen !== 'pause' && screen !== 'results' && stack.length) back(); else pause(); }
   if (mode === 'paused') { view.draw(1, 0, 'race'); return; }
-  view.lookBack = mode === 'race' && input.state.look; acc += dt; let n = 0; if (net && mode === 'race') netFrame(dt); else while (acc >= TICK && n++ < 6) { acc -= TICK; view.capture(); const I = []; if (mode === 'race') I[me] = packInput(input.state); step(G, I); view.events(); if (mode === 'race') heard(); } if (n >= 6) acc = 0;
+  view.lookBack = mode === 'race' && input.state.look; acc += dt; let n = 0; if (net && mode === 'race') netFrame(dt); else while (acc >= TICK && n++ < 6) { acc -= TICK; view.capture(); const I = []; if (mode === 'race') { I[me] = packInput(input.state); if (run && !G.karts[me].done) { tape.push(I[me]); if (G.tick > 90) run.lock(); } } step(G, I); view.events(); if (mode === 'race') heard(); } if (n >= 6) acc = 0;
   const K = G.karts[me], done = mode === 'race' && K.done; if (done && (endT += dt) > 3.6 && (net ? net.ended : G.over || G.trial)) results(); if (net?.ended && screen !== 'results' && (endT += dt) > 3) results();
   view.draw(net ? net.part() : acc / TICK, dt, mode === 'demo' || done ? 'orbit' : 'race'); if (screen === 'dogs') view.showroom(sel.dog, dt, $('turn').getBoundingClientRect());
   if (mode === 'race') { if (!screen) hud(dt); snd.engine(Math.abs(K.v), G.phase === 'count' ? .4 + (input.state.gas > .3 ? .5 : 0) : K.rpm, K.boost > 0, !screen); } snd.tickMusic();
 }
-async function boot() { await Promise.race([document.fonts?.load('800 40px Overpass'), new Promise(r => setTimeout(r, 1800))]).catch(() => {}); pics = makePictures(); $('hBoneImg').src = pics.items.bone; view = createView($('c'), { low }); buildMenus(); buildRooms(); bindTouch($('touch')); await demo(); $('load').remove(); if (Q.get('go')) { sel.trial = Q.get('go') === 'trial'; await start(); } else fromLink(); requestAnimationFrame(frame); }
+async function boot() { await Promise.race([document.fonts?.load('800 40px Overpass'), new Promise(r => setTimeout(r, 1800))]).catch(() => {}); pics = makePictures(); $('hBoneImg').src = pics.items.bone; view = createView($('c'), { low }); buildMenus(); buildRooms(); bindTouch($('touch')); await demo(); $('load').remove(); await Promise.race([openArcade(), new Promise(r => setTimeout(r, Q.get('go') ? 4000 : 0))]); if (Q.get('go')) { sel.trial = Q.get('go') === 'trial'; await start(); } else fromLink(); requestAnimationFrame(frame); }
 boot().catch(e => { console.error(e); $('load').textContent = 'Dog Kart could not start: ' + e.message; });
 globalThis.DK = { get G() { return G; }, get view() { return view; }, input, settings, get me() { return me; }, get net() { return net; }, get room() { return room; }, packInput };
