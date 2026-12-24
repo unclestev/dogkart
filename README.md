@@ -7,6 +7,7 @@ Kart racing with dogs, on courses that follow real roads. Runs in the browser: p
 - **Dogs:** 13 breeds, each with its own speed, pickup, handling, weight and off-road grip.
 - **Karts:** six to pick from. They only change the looks, so every kart is fair.
 - **Courses:** Spring Lake (Traverse City, MI), Addison, Bensenville, Oswego and Yorkville (IL). Map: `docs/routes.svg`.
+- **Full screen:** a button on the title and pause screens, or F on a keyboard. iPhones only allow it from the Home Screen (Share, Add to Home Screen); the button explains that.
 - **Hazards:** mail and garbage trucks, a tractor, geese, swans, a sandy hill (slow going unless you boost or keep to the packed side), skunks, burst hydrants, sprinklers and roadworks, each with a warning sign.
 - **Steering:** thumb, tilting the phone (Controls or the pause screen), keys, stick or wheel.
 - **Modes:** race against 7 computer dogs, a time trial, or up to 8 friends in a private room with a code. Time trials can be posted to the UncleStev Arcade's verified leaderboards.

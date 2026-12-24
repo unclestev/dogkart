@@ -49,6 +49,7 @@
 
 <main id="ui">
   <section id="title">
+    <button class="sign alt sm full" id="bFull" hidden></button>
     <h1><img src="img/logo.webp" width="972" height="816" alt="Dog Kart"></h1>
     <nav>
       <button class="sign go" id="bRace">Race</button>
@@ -92,9 +93,10 @@
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Controls</h2></header>
     <div class="cols"><div class="opts" id="opts"></div><div class="help" id="help"></div></div>
   </section>
-  <section id="pause" hidden><h2 class="sign" id="pTitle">Paused</h2><nav><button class="sign go" id="bResume">Resume</button><button class="sign" id="bRestart">Restart</button><button class="sign" id="bTilt" hidden></button><button class="sign alt" id="bQuit">Quit to menu</button></nav></section>
+  <section id="pause" hidden><h2 class="sign" id="pTitle">Paused</h2><nav><button class="sign go" id="bResume">Resume</button><button class="sign" id="bRestart">Restart</button><button class="sign" id="bTilt" hidden></button><button class="sign" id="bFullP" hidden></button><button class="sign alt" id="bQuit">Quit to menu</button></nav></section>
   <section id="results" hidden><h2 class="sign" id="rTitle">Results</h2><ol id="rList"></ol><p id="rNote"></p><div id="rPost" hidden></div><nav><button class="sign go" id="bAgain">Race again</button><button class="sign alt" id="bMenu">Menu</button></nav></section>
 </main>
+<dialog id="home"><h2>Full screen on iPhone</h2><ol><li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Dog Kart from your Home Screen.</li></ol><button class="sign go" id="bHome">Got it</button></dialog>
 <div id="load"><div><img src="img/logo.webp" width="972" height="816" alt="Dog Kart"><p id="loadT">Loading</p></div></div>
 <footer id="credit"><a href="../arcade/" id="cArcade" hidden>UncleStev Arcade</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors</a></footer>
 </body>

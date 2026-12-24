@@ -6,6 +6,7 @@ import { createRace, step, copyRace, packInput, RULES, TICK, CLASSES, COUNT, ITE
 import { createView, makePictures } from './view.js';
 import { loadDogs, loadKarts } from './racer.js';
 import { loadHazards } from './hazview.js';
+import { asApp, canFull, isFull, isPhoneApple, setFull, onFull } from './full.js';
 import { HAZ } from './hazards.js';
 import { loadLogo } from './world.js';
 import { KARTS, kartIndex } from './karts.js';
@@ -43,6 +44,13 @@ function buildMenus() {
   $('bDog').onclick = () => { pref.dog = DOGS[sel.dog].id; savePref(); if (room) { room.sayHello(); stack = []; show('lobby'); return drawLobby(); } go('karts'); }; $('bKart').onclick = () => { pref.kart = KARTS[sel.kart].id; savePref(); if (room) { room.sayHello(); stack = []; show('lobby'); return drawLobby(); } go('courses'); };
   $('bTilt').onclick = () => setTilt(!settings.tilt); $('bGo').onclick = () => start(); $('bResume').onclick = () => resume(); $('bRestart').onclick = () => start(); $('bAgain').onclick = () => (room ? lobby() : start()); $('bQuit').onclick = $('bMenu').onclick = () => { leaveRoom(); demo(); };
 }
+/** Full screen: a button on the title and pause screens, and the F key. On iPhones it explains the Home Screen way. */
+async function toggleFull() { if (!canFull()) { if (isPhoneApple()) $('home').showModal(); return; } const on = !isFull(); pref.full = on; savePref(); asked = true; await setFull(on); drawFull(); setTimeout(() => { asked = false; }, 500); }
+let asked = false;
+function drawFull() { const no = asApp() || !(canFull() || isPhoneApple()); for (const id of ['bFull', 'bFullP']) { $(id).hidden = no; $(id).textContent = isFull() ? 'Exit full screen' : 'Full screen'; } }
+$('bFull').onclick = $('bFullP').onclick = toggleFull; $('bHome').onclick = () => $('home').close(); drawFull();
+onFull(() => { drawFull(); if (!isFull() && !asked) pause(); });                      // Esc leaves full screen without telling the game, so pause for them
+addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && canFull()) toggleFull(); });
 /** Tilt steering on or off (from a tap: iPhones ask for permission here). */
 async function setTilt(on) { settings.tilt = on; saveSettings(); if (on) await startTilt(); else stopTilt(); if (tilt.say) { settings.tilt = false; saveSettings(); } drawTilt(); if (on) setTimeout(drawTilt, 1700); }
 function drawTilt() { const b = $('bTilt'), c = $('oTilt'), m = $('oTiltSay'); b.hidden = !canTilt(); b.textContent = 'Tilt steering: ' + (settings.tilt ? 'on' : 'off'); if (c) c.textContent = settings.tilt ? 'On' : 'Off'; if (m) { m.textContent = tilt.say || (settings.tilt ? 'Hold the phone sideways and turn it like a steering wheel. Your thumb can still steer.' : ''); m.hidden = !m.textContent; } }
@@ -52,7 +60,7 @@ function buildSettings() {
   if (canTilt()) { const o = el('div', 'o', 'Steer by tilting the phone'), b = el('button', '', ''), m = el('p', 'say'); b.id = 'oTilt'; m.id = 'oTiltSay'; b.onclick = () => setTilt(!settings.tilt); o.append(b); box.append(o, m); opt('Tilt for full lock', 'tiltMax', [[18, 'A little'], [28, 'Medium'], [40, 'A lot']]); drawTilt(); }
   opt('Touch: gas', 'autoGas', [[true, 'Automatic'], [false, 'Gas button']]); opt('Touch: steer with', 'side', [['right', 'Left thumb'], ['left', 'Right thumb']]); opt('Gears', 'manual', [[false, 'Automatic'], [true, 'Manual (shifter or paddles)']]); opt('Wheel turn for full lock', 'lock', [[180, 'Quarter turn'], [270, 'Three-eighths turn'], [360, 'Half turn'], [540, 'Three-quarter turn'], [900, 'All the way']]); opt('Sounds', 'sound', [[true, 'On'], [false, 'Off']]); opt('Music', 'music', [[true, 'On'], [false, 'Off']]);
   const o = el('div', 'o', 'Racing wheel'), b = el('button', '', 'Set up pedals'); b.onclick = () => setupWheel(t => { say.textContent = t; }); o.append(b); box.append(o, say);
-  const H = [['Touch', [['Steer', 'Slide your thumb'], ['Drift, hop, trick', 'Drift'], ['Use item', 'Item']]], ['Keyboard', [['Steer, gas, brake', 'Arrows or WASD'], ['Drift, hop, trick', 'Space or left Shift'], ['Use item', 'E, X or right Shift'], ['Throw behind you', 'Hold down + item'], ['Look back', 'C'], ['Manual gears', 'R up, Q down']]], ['Xbox controller', [['Gas, brake', 'RT or A, LT'], ['Drift, hop, trick', 'RB or B'], ['Use item', 'LB or X'], ['Look back', 'Y']]], ['Logitech G29', [['Drift, hop, trick', 'Right paddle, R2 or ✕'], ['Use item', 'Left paddle, L2, ◯ or ◻'], ['Look back', '△'], ['Manual gears', 'Shifter, or paddles (✕ drifts)']]]];
+  const H = [['Touch', [['Steer', 'Slide your thumb'], ['Drift, hop, trick', 'Drift'], ['Use item', 'Item']]], ['Keyboard', [['Steer, gas, brake', 'Arrows or WASD'], ['Drift, hop, trick', 'Space or left Shift'], ['Use item', 'E, X or right Shift'], ['Throw behind you', 'Hold down + item'], ['Look back', 'C'], ['Manual gears', 'R up, Q down'], ['Full screen', 'F']]], ['Xbox controller', [['Gas, brake', 'RT or A, LT'], ['Drift, hop, trick', 'RB or B'], ['Use item', 'LB or X'], ['Look back', 'Y']]], ['Logitech G29', [['Drift, hop, trick', 'Right paddle, R2 or ✕'], ['Use item', 'Left paddle, L2, ◯ or ◻'], ['Look back', '△'], ['Manual gears', 'Shifter, or paddles (✕ drifts)']]]];
   $('help').replaceChildren(...H.flatMap(([t, r]) => { const u = el('ul'); for (const [a, c] of r) { const l = el('li', '', a); l.append(el('b', '', c)); u.append(l); } return [el('h3', '', t), u]; }), el('h3', '', 'Thanks to'), credits());
 }
 
@@ -86,9 +94,8 @@ function postPanel() {
 }
 
 function raceOn(T) {
-  mode = 'race'; acc = 0; lostT = 0; $('hLine').hidden = true; endT = 0; wrong = 0; resetGear(); snd.unlock(); snd.music(true, 1, T.id); drawMapBg(T); $('hud').hidden = false; $('hGear').hidden = !settings.manual; stack = []; show(''); document.activeElement?.blur(); shown = {}; if (low && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screenOrientationLock()).catch(() => {});
+  mode = 'race'; acc = 0; lostT = 0; $('hLine').hidden = true; endT = 0; wrong = 0; resetGear(); snd.unlock(); snd.music(true, 1, T.id); drawMapBg(T); $('hud').hidden = false; $('hGear').hidden = !settings.manual; stack = []; show(''); document.activeElement?.blur(); shown = {}; if (low && pref.full !== false && canFull() && !isFull()) setFull(true);
 }
-const screenOrientationLock = () => globalThis.screen.orientation?.lock?.('landscape').catch(() => {});
 function pause() { if (mode !== 'race' || screen) return; $('pTitle').textContent = net ? 'The race goes on' : 'Paused'; $('bRestart').hidden = !!net; $('bQuit').textContent = net ? 'Leave the room' : 'Quit to menu'; $('hud').hidden = true; drawTilt(); if (!net) { mode = 'paused'; snd.engine(0, 0, 0, false); snd.music(false); } show('pause'); }
 function resume() { mode = 'race'; $('hud').hidden = false; snd.music(true, G.karts[me].lap >= G.laps - 1 ? 1.14 : 1); show(''); last = performance.now(); document.activeElement?.blur(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!net) pause(); snd.music(false); } else if (mode !== 'paused') snd.music(true); });
