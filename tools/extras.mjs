@@ -9,6 +9,9 @@ export const EXTRAS = {
     pads: [[.085, -3], [.30, 3], [{ trail: 1 }, 0], [.52, 3.5], [.60, -3.5], [.735, 0], [.90, 3]],
     boxes: [.10, .33, .50, .68, .85],
     bones: [arc(.05, 0), arc(.16, -4), arc(.24, 4), arc({ trail: 18 }, 0, 4), arc(.46, 4), arc(.56, -4), arc(.64, 0), arc(.80, 4), arc(.94, -3)],
+    homes: { lake: 'Spring Lake', max: 3 },       // owner knows the place: a couple of cottages at the lake's west end, woods everywhere else (aerial photos agree)
+    // hills raised for the game beside the road. at = where along the course, lat = metres right of its middle, r = foot radius, h = height, flat = level top
+    hills: [{ k: 'dozer', at: .620, lat: 32, r: 17, h: 6.5, flat: 5 }, { k: 'berry', at: .866, lat: 43, r: 27, h: 9, flat: 3 }],
     marks: [
       { k: 'camp', t: 'Arbutus No. 4 Campground', ll: [44.6690, -85.5155] },
       { k: 'ramp', t: 'Spider Lake Boat Ramp', ll: [44.6703, -85.5060] },
