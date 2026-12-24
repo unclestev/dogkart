@@ -16,6 +16,7 @@ Object.entries(ROUTES).forEach(([id, r], n) => {
     else if (e.m && e.t.natural === 'water') d += `<path d="${e.m.map(g => path(g)).join('')}" fill="#a9d4ea" stroke="#6fb2d3" stroke-width="1.5" fill-rule="evenodd"/>`;
   for (const e of osm) if (e.t.waterway && e.g) d += `<path d="${path(e.g)}" fill="none" stroke="#8cc3df" stroke-width="${e.t.waterway === 'river' ? 9 : 2}"/>`;
   for (const e of osm) if ((e.t.highway || e.t.railway) && e.g && e.g.length > 1) d += `<path d="${path(e.g)}" fill="none" stroke="${e.t.railway ? '#777' : '#c9c4b8'}" stroke-width="${e.t.railway ? 1 : 2}"/>`;
+  for (const e of osm) if (id === 'oswego' && e.t.name === 'Oswego High School' && e.t.amenity === 'school' && e.g) { const c = T(f.proj([41.6815, -88.3412])).split(' '); d += `<path d="${path(e.g, true)}" fill="#f2cf73" stroke="#b8860b"/><text x="${c[0]}" y="${c[1]}" text-anchor="middle" font-size="13" font-weight="700" fill="#5a4100">Oswego High School</text>`; }
   f.pts.forEach((p, i) => { const q = f.pts[(i + 1) % f.pts.length]; d += `<path d="M${T([p.x, p.z])}L${T([q.x, q.z])}" stroke="${p.road === null ? '#e0912f' : '#d43d2a'}" stroke-width="6" stroke-linecap="round"/>`; });
   const seen = new Set();
   f.pts.forEach((p, i) => {

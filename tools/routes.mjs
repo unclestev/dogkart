@@ -35,17 +35,14 @@ export const ROUTES = {
       { p: [41.94564, -87.95298] },                 // Jefferson St
     ],
   },
-  oswego: {
+  oswego: { // owner asked for downtown and Oswego High School (2026-12-24)
     name: 'Oswego', place: 'Oswego, Illinois', lap: 1650,
     via: [
-      { p: [41.683481, -88.352693] },               // Main St at Washington St, downtown
-      { p: [41.685255, -88.357404] },               // west over the Fox River bridge
-      { p: [41.681842, -88.354024], jump: true },   // river jump (invented) back to Main St
-      { p: [41.678951, -88.357257] },               // Judson St
-      { p: [41.677140, -88.356510] },               // Madison St
-      { p: [41.680001, -88.352590] },               // Benton St / Monroe St
-      { p: [41.684079, -88.349140] },               // Jefferson St
-      { p: [41.685103, -88.351266] },               // Main St
+      { p: [41.683481, -88.352693] },               // Washington St at Main St, downtown
+      { p: [41.685103, -88.351266] },               // Main St to Jefferson St
+      { p: [41.684601, -88.350158] },               // Chicago Rd
+      { p: [41.687088, -88.339528] },               // Route 71, past Oswego High School
+      { p: [41.677466, -88.348169] },               // Washington St back into downtown
     ],
   },
   yorkville: {
