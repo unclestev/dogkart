@@ -1,2 +1,25 @@
-# dogkart
-A dog themed kart racing game.
+# Dog Kart
+
+Kart racing with dogs, on courses that follow real roads. Runs in the browser: phone touch, keyboard, Xbox controller or Logitech G29.
+
+**Play:** https://unclestev.github.io/dogkart/
+
+- **Dogs:** 13 breeds, each with its own speed, pickup, handling, weight and off-road grip.
+- **Courses:** Spring Lake (Traverse City, MI) is playable. Addison, Bensenville, Oswego and Yorkville (IL) have routes chosen: see `docs/routes.svg`.
+- **Modes:** race against 7 computer dogs, or time trial. Online rooms are planned.
+
+## Working on it
+
+No build step. Serve the folder (`python -m http.server 8020`) and open it. Tests: `npm test` (Node 22+).
+
+| Path | What it is |
+|---|---|
+| `js/sim.js` | The race rules. Repeatable: same seed and inputs give the same race |
+| `js/track.js`, `js/tracks/` | Course data and geometry helpers (generated files) |
+| `js/view.js`, `js/world.js`, `js/dogmodel.js` | Drawing: race, scenery, dogs and karts |
+| `js/input.js`, `js/audio.js`, `js/main.js` | Controls, sound, menus and race display |
+| `tools/routes.mjs`, `tools/extras.mjs` | Which real roads each course follows; its jumps, boosts and items |
+| `tools/build-tracks.mjs` | Builds a course: `node tools/build-tracks.mjs springlake` |
+| `tools/dog-view.html` | Viewer for the dog models (`?dog=mutt&yaw=0.5`) |
+
+Map data © OpenStreetMap contributors, available under the Open Database License. Ground heights: Open-Meteo (Copernicus DEM). 3D: three.js (MIT, `vendor/three`).

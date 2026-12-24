@@ -1,0 +1,8 @@
+<!doctype html><meta charset="utf-8"><title>Dog viewer</title><style>body{margin:0;background:#9fb8c4;font:600 12px sans-serif}div{position:absolute;transform:translateX(-50%)}</style><body><script type="module">
+import * as THREE from '../vendor/three/three.module.min.js'; import { DOGS } from '../js/dogs.js'; import { makeRacer } from '../js/dogmodel.js';
+const q = new URLSearchParams(location.search), only = q.get('dog'), yaw = +(q.get('yaw') ?? .5), list = only ? DOGS.filter(d => only.split(',').includes(d.id)) : DOGS, cols = only ? Math.min(3, list.length) : 5, rows = Math.ceil(list.length / cols);
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(innerWidth, innerHeight); document.body.append(r.domElement); r.setScissorTest(true);
+const s = new THREE.Scene(); s.background = new THREE.Color('#a9c6d3'); s.add(new THREE.HemisphereLight('#e8f4ff', '#8a7a5c', 1.7)); const l = new THREE.DirectionalLight('#fff3dc', 2.4); l.position.set(3, 5, 4); s.add(l);
+const w = innerWidth / cols, h = innerHeight / rows, c = new THREE.PerspectiveCamera(26, w / h, .1, 50); c.position.set(0, 1.7, 5.2); c.lookAt(0, .82, 0);
+list.forEach((D, i) => { const m = makeRacer(D); m.rotation.y = yaw; s.add(m); const x = (i % cols) * w, y = innerHeight - (Math.floor(i / cols) + 1) * h; r.setViewport(x, y, w, h); r.setScissor(x, y, w, h); r.render(s, c); s.remove(m); const e = document.createElement('div'); e.textContent = D.name; e.style.cssText = `left:${x + w / 2}px;top:${Math.floor(i / cols) * h + 4}px`; document.body.append(e); }); document.title = 'ready';
+</script>
