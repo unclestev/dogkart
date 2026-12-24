@@ -5,7 +5,10 @@ Kart racing with dogs, on courses that follow real roads. Runs in the browser: p
 **Play:** https://unclestev.github.io/dogkart/
 
 - **Dogs:** 13 breeds, each with its own speed, pickup, handling, weight and off-road grip.
+- **Karts:** six to pick from. They only change the looks, so every kart is fair.
 - **Courses:** Spring Lake (Traverse City, MI), Addison, Bensenville, Oswego and Yorkville (IL). Map: `docs/routes.svg`.
+- **Hazards:** mail and garbage trucks, a tractor, geese, skunks, burst hydrants, sprinklers and roadworks, each with a warning sign.
+- **Steering:** thumb, tilting the phone (Controls or the pause screen), keys, stick or wheel.
 - **Modes:** race against 7 computer dogs, a time trial, or up to 8 friends in a private room with a code. Time trials can be posted to the UncleStev Arcade's verified leaderboards.
 
 ## Working on it
@@ -15,13 +18,17 @@ No build step. Serve the folder (`python -m http.server 8020`) and open it. Test
 | Path | What it is |
 |---|---|
 | `js/sim.js` | The race rules. Repeatable: same seed and inputs give the same race |
+| `js/hazards.js`, `js/hazview.js` | Hazards: the rules (part of the race), and how they look |
 | `js/track.js`, `js/tracks/` | Course data and geometry helpers (generated files) |
-| `js/view.js`, `js/world.js`, `js/dogmodel.js` | Drawing: race, scenery, dogs and karts |
+| `js/view.js`, `js/world.js`, `js/shade.js`, `js/racer.js` | Drawing: race, scenery, surface detail, dogs and karts |
+| `js/karts.js`, `models/`, `music/` | The garage, the 3D files, the songs. Credits: `models/CREDITS.md` |
 | `js/input.js`, `js/audio.js`, `js/main.js` | Controls, sound, menus and race display |
 | `tools/routes.mjs`, `tools/extras.mjs` | Which real roads each course follows; its jumps, boosts and items |
 | `tools/build-tracks.mjs` | Builds a course: `node tools/build-tracks.mjs springlake` |
 | `js/town.js`, `js/landmarks.js` | Town scenery and landmark models (`tools/landmark-view.html` shows them) |
 | `tools/tour.html` | Contact sheet of a course (`?c=oswego&at=0,.1&h=45`) |
-| `tools/dog-view.html` | Viewer for the dog models (`?dog=mutt&yaw=0.5`) |
+| `tools/dog-view.html` | Viewer for dogs and karts (`?dog=mutt&kart=1&yaw=0.5`) |
+| `tools/build-dogs.mjs`, `tools/build-own-karts.mjs`, `tools/build-karts.mjs` | Make the files in `models/` |
+| `tools/build-logo.py`, `tools/logo.html` | Make the logo and app icon |
 
 Map data © OpenStreetMap contributors, available under the Open Database License. Ground heights: Open-Meteo (Copernicus DEM). 3D: three.js (MIT, `vendor/three`).

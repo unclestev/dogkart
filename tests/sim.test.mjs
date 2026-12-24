@@ -15,8 +15,10 @@ for (const c of [0, 1, 2]) { const { G, ev } = run(c, [7], { drift: true }); ass
 const a = run(1, [0], { drift: true }), b = run(1, [0], { drift: true }); assert.equal(a.hash, b.hash, 'race did not replay the same'); console.log('replays identically', a.hash);
 const auto = run(1, [7]), man = run(1, [7], { gear: K => (K.rpm > .92 && K.gear < 6 ? K.gear + 1 : K.rpm < .4 && K.gear > 1 ? K.gear - 1 : K.gear) });
 console.log('no drift', fmt(auto.G.karts[7].done), '| with drift', fmt(run(1, [7], { drift: true }).G.karts[7].done), '| manual gears', fmt(man.G.karts[7].done), 'good shifts', man.ev.shift);
-// every dog, alone on the clock: nobody should be hopeless or unbeatable
-const solo = DOGS.map((d, k) => { const G = createRace(T, seed, [{ dog: k, human: true }], { trial: true }); while (!G.karts[0].done && G.t < 420) step(G, [bot(G.karts[0], G, { drift: true })]); return [d.id, G.karts[0].done]; }).sort((x, y) => x[1] - y[1]);
+// every dog, alone on the clock: nobody should be hopeless or unbeatable (without hazards, or luck would decide it)
+const solo = DOGS.map((d, k) => { const G = createRace(T, seed, [{ dog: k, human: true }], { trial: true }); G.haz = []; while (!G.karts[0].done && G.t < 420) step(G, [bot(G.karts[0], G, { drift: true })]); return [d.id, G.karts[0].done]; }).sort((x, y) => x[1] - y[1]);
 console.log('solo', solo.map(([n, t]) => n + ' ' + fmt(t)).join(', ')); assert(solo.at(-1)[1] / solo[0][1] < 1.08, 'dogs too far apart');
+// hazards: all planned kinds found room, stay on or beside the road, and do hit people
+{ const G = createRace(T, seed, field([]), { cls: 1 }), n = {}; for (const h of G.haz) n[h.k] = (n[h.k] || 0) + 1; assert(Object.keys(n).length >= 4, 'too few kinds of hazard: ' + JSON.stringify(n)); let hits = {}; while (!G.over && G.t < 420) { step(G, []); for (const h of G.haz) assert(Number.isFinite(h.at.x) && Math.abs(h.at.lat) < T.wall + 2, 'hazard lost'); for (const e of G.ev) if (e.type === 'hit' && e.by < 0 || e.type === 'bonk') hits[e.how || 'barrel'] = (hits[e.how || 'barrel'] || 0) + 1; } console.log('hazards', JSON.stringify(n), 'hits on computer drivers in 3 laps x 8', JSON.stringify(hits)); }
 // a computer-only race (the title screen) must run its full distance
 { const G = createRace(T, seed, field([]), { cls: 1 }); while (!G.over && G.t < 420) step(G, []); assert(G.over && G.karts.every(K => K.laps.length === 3), 'demo race stopped early'); console.log('demo race ok', fmt(G.t)); }

@@ -13,7 +13,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="description" content="Dog Kart: race dogs around real roads. Touch, keyboard, Xbox controller or Logitech G29 wheel.">
 <title>Dog Kart</title>
-<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="icon" href="img/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="img/icon-192.png">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -48,7 +49,7 @@
 
 <main id="ui">
   <section id="title">
-    <h1 class="sign big"><span>Dog Kart</span><small>Real roads. Good dogs.</small></h1>
+    <h1><img src="img/logo.webp" width="972" height="816" alt="Dog Kart"></h1>
     <nav>
       <button class="sign go" id="bRace">Race</button>
       <button class="sign" id="bTrial">Time trial</button>
@@ -61,6 +62,11 @@
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Pick your dog</h2></header>
     <div class="pick"><div class="grid" id="dogGrid"></div>
       <aside><div class="turn" id="turn"></div><div class="info"><h3 id="dName"></h3><p id="dNote"></p><dl id="dStats"></dl><button class="sign go" id="bDog">Choose</button></div></aside></div>
+  </section>
+  <section id="karts" hidden>
+    <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Pick your kart</h2></header>
+    <div class="pick"><div class="grid" id="kartGrid"></div>
+      <aside><div class="turn" id="turnK"></div><div class="info"><h3 id="kName"></h3><p id="kNote"></p><p class="fine">Karts are for looks. Speed and handling come from your dog.</p><button class="sign go" id="bKart">Choose</button></div></aside></div>
   </section>
   <section id="courses" hidden>
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Pick a course</h2></header>
@@ -79,17 +85,17 @@
   <section id="lobby" hidden>
     <header><button class="sign alt sm" id="bLeave">Leave</button><h2 class="sign"><span>Room </span><b id="lCode"></b></h2><button class="sign sm" id="bShare">Send link</button></header>
     <div class="cols"><ol class="who" id="lList"></ol>
-      <div class="opts"><label>Course<select id="lCourse"></select></label><label>Speed<select id="lCls"></select></label><div class="o">Your dog<button id="bMyDog"></button></div><p class="say" id="lSay" role="status"></p></div></div>
+      <div class="opts"><label>Course<select id="lCourse"></select></label><label>Speed<select id="lCls"></select></label><div class="o">Your dog<button id="bMyDog"></button></div><div class="o">Your kart<button id="bMyKart"></button></div><p class="say" id="lSay" role="status"></p></div></div>
     <div class="row"><span></span><button class="sign go" id="bBegin">Start race</button></div>
   </section>
   <section id="set" hidden>
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Controls</h2></header>
     <div class="cols"><div class="opts" id="opts"></div><div class="help" id="help"></div></div>
   </section>
-  <section id="pause" hidden><h2 class="sign" id="pTitle">Paused</h2><nav><button class="sign go" id="bResume">Resume</button><button class="sign" id="bRestart">Restart</button><button class="sign alt" id="bQuit">Quit to menu</button></nav></section>
+  <section id="pause" hidden><h2 class="sign" id="pTitle">Paused</h2><nav><button class="sign go" id="bResume">Resume</button><button class="sign" id="bRestart">Restart</button><button class="sign" id="bTilt" hidden></button><button class="sign alt" id="bQuit">Quit to menu</button></nav></section>
   <section id="results" hidden><h2 class="sign" id="rTitle">Results</h2><ol id="rList"></ol><p id="rNote"></p><div id="rPost" hidden></div><nav><button class="sign go" id="bAgain">Race again</button><button class="sign alt" id="bMenu">Menu</button></nav></section>
 </main>
-<div id="load">Loading</div>
+<div id="load"><div><img src="img/logo.webp" width="972" height="816" alt="Dog Kart"><p id="loadT">Loading</p></div></div>
 <footer id="credit"><a href="../arcade/" id="cArcade" hidden>UncleStev Arcade</a> <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">Map data © OpenStreetMap contributors</a></footer>
 </body>
 </html>

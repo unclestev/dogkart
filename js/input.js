@@ -1,20 +1,37 @@
 // Touch, keyboard, Xbox (and other) controllers, and racing wheels, all reduced to one set of race inputs.
 const KEYS = { ArrowLeft: 'left', KeyA: 'left', ArrowRight: 'right', KeyD: 'right', ArrowUp: 'gas', KeyW: 'gas', ArrowDown: 'brake', KeyS: 'brake', Space: 'drift', ShiftLeft: 'drift', ShiftRight: 'item', KeyE: 'item', KeyX: 'item', KeyC: 'look', Escape: 'pause', KeyP: 'pause', KeyQ: 'down', KeyR: 'up' };
 const WHEEL = /wheel|g29|g920|g923|g27|g25|driving force|c24f|c260|c262|c266|c26e|c29b|thrustmaster|fanatec/i, clamp = (v, a, b) => Math.min(b, Math.max(a, v)), STORE = 'dogkart-input';
-export const settings = { autoGas: true, manual: false, lock: 270, sound: true, music: true, side: 'right', cal: {} };
+export const settings = { autoGas: true, manual: false, lock: 270, sound: true, music: true, side: 'right', tilt: false, tiltMax: 28, cal: {} };
 try { Object.assign(settings, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch { /* private mode */ }
 export const saveSettings = () => { try { localStorage.setItem(STORE, JSON.stringify(settings)); } catch { /* private mode */ } };
 
-const keys = new Set(), touch = { steer: 0, held: {} }, seen = {}; let dig = 0, prev = {}, queue = [], gear = 1, prevPad = {}, wiz = null;
+// ---- steering by tilting the phone, like a wheel held in both hands ----
+/** steer: -1..1 from the motion sensor; live: readings are coming in; say: why it does not work */
+export const tilt = { steer: 0, live: false, on: false, say: '' };
+const DO = globalThis.DeviceOrientationEvent; export const canTilt = () => !!DO && globalThis.isSecureContext !== false && matchMedia('(pointer: coarse)').matches;
+/** Which way is up, seen from the phone, gives how far the screen is turned: works held upright or nearly flat, and needs no centring. */
+export function tiltAngle(beta, gamma, screenAngle) { const r = Math.PI / 180, b = beta * r, g = gamma * r, t = screenAngle * r; return Math.asin(Math.min(1, Math.max(-1, Math.cos(b) * Math.sin(g) * Math.cos(t) + Math.sin(b) * Math.sin(t)))) / r; }
+function onTilt(e) { if (e.beta === null || e.gamma === null || e.beta === undefined) return; const a = tiltAngle(e.beta, e.gamma, globalThis.screen?.orientation?.angle ?? globalThis.orientation ?? 0), m = Math.abs(a), s = Math.sign(a) * Math.min(1, Math.max(0, m - 1.5) / (settings.tiltMax - 1.5)); tilt.live = true; tilt.say = ''; tilt.steer += (s - tilt.steer) * .55; }
+/** Must be called from a tap: iPhones ask the player for permission. */
+export async function startTilt() {
+  if (!settings.tilt || tilt.on || !canTilt()) return tilt.on; tilt.on = true; tilt.say = ''; try { if (DO.requestPermission && await DO.requestPermission() !== 'granted') throw new Error('no'); } catch { tilt.on = false; tilt.say = 'The phone did not allow motion. Close this tab, open the game again and choose Allow.'; return false; }
+  globalThis.addEventListener('deviceorientation', onTilt); setTimeout(() => { if (!tilt.live) tilt.say = 'No motion readings from this phone. Touch steering still works.'; }, 1500); return true;
+}
+export function stopTilt() { globalThis.removeEventListener?.('deviceorientation', onTilt); Object.assign(tilt, { steer: 0, live: false, on: false, say: '' }); }
+const tilting = () => settings.tilt && tilt.live;
+
+const keys = new Set(), touch = { steer: 0, held: {} }, seen = {}; let dig = 0, prev = {}, queue = [], gear = 1, prevPad = {}, wiz = null, showSteer = null;
 export const input = { device: matchMedia('(pointer: coarse)').matches ? 'touch' : 'keyboard', state: { steer: 0, gas: 0, brake: 0, drift: false, item: false, back: false, gear: 0, look: false }, onDevice: null, wheelName: '', padName: '' };
 const setDevice = d => { if (input.device !== d) { input.device = d; input.onDevice?.(d); } };
 addEventListener('keydown', e => { if (e.target.tagName === 'INPUT') return; const a = KEYS[e.code]; if (!a) return; if (e.code === 'Space' || e.code.startsWith('Arrow')) { if (!(e.code === 'Space' && document.activeElement?.tagName === 'BUTTON')) e.preventDefault(); } if (!e.repeat) { if (a === 'pause') queue.push('pause'); if (a === 'up' || a === 'down') queue.push(a); } keys.add(e.code); setDevice('keyboard'); });
 addEventListener('keyup', e => keys.delete(e.code)); addEventListener('blur', () => { keys.clear(); touch.held = {}; touch.steer = 0; });
 
+let thumb = () => false;
 /** Left half: slide a thumb left and right to steer. Buttons do the rest. */
 export function bindTouch(root) {
   const pad = root.querySelector('.steer'), knob = root.querySelector('.knob'), ptr = new Map(); const R = () => Math.min(70, pad.clientWidth * .3);
   const place = () => { knob.style.transform = `translate(${(touch.steer * R()).toFixed(1)}px,0)`; root.classList.toggle('steering', [...ptr.values()].some(p => p.steer)); };
+  showSteer = () => { const t = tilting(); root.classList.toggle('tilting', t); if (t && !thumb()) knob.style.transform = `translate(${(tilt.steer * 70).toFixed(1)}px,0)`; }; thumb = () => [...ptr.values()].some(p => p.steer);
   root.addEventListener('pointerdown', e => { const b = e.target.closest('[data-act]'); e.preventDefault(); setDevice('touch'); if (b) { ptr.set(e.pointerId, { act: b.dataset.act, b }); b.classList.add('on'); if (b.dataset.act === 'pause') queue.push('pause'); else touch.held[b.dataset.act] = true; try { b.setPointerCapture(e.pointerId); } catch { /* gone */ } } else if (e.target.closest('.steer')) { ptr.set(e.pointerId, { steer: 1, x: e.clientX }); const r = pad.getBoundingClientRect(); root.style.setProperty('--sx', (e.clientX - r.left) + 'px'); root.style.setProperty('--sy', (e.clientY - r.top) + 'px'); touch.steer = 0; try { pad.setPointerCapture(e.pointerId); } catch { /* gone */ } place(); } });
   root.addEventListener('pointermove', e => { const p = ptr.get(e.pointerId); if (!p?.steer) return; const r = R(); let d = (e.clientX - p.x) / r; if (d > 1.15) { p.x = e.clientX - r * 1.15; d = 1.15; } if (d < -1.15) { p.x = e.clientX + r * 1.15; d = -1.15; } const a = clamp(Math.abs(d) - .06, 0, 1) / .94; touch.steer = Math.sign(d) * Math.min(1, a * (.65 + .35 * a) * 1.04); place(); });
   const up = e => { const p = ptr.get(e.pointerId); if (!p) return; ptr.delete(e.pointerId); if (p.steer) { touch.steer = 0; place(); } else { p.b.classList.remove('on'); touch.held[p.act] = [...ptr.values()].some(q => q.act === p.act); } };
@@ -46,7 +63,7 @@ export function poll(dt, racing) {
     }
   }
   for (const a of ['up', 'down', 'pause']) if (padNow[a] && !prevPad[a]) queue.push(a); prevPad = padNow;
-  if (!digital) dig = Math.abs(dig) < dt * 9 ? 0 : dig - Math.sign(dig) * dt * 9; else { if (dig * digital <= 0) dig = digital * .35; dig = clamp(dig + digital * dt * 4.2, -1, 1); } if (Math.abs(dig) > Math.abs(steer)) steer = dig; if (Math.abs(touch.steer) > Math.abs(steer)) steer = touch.steer;
+  if (!digital) dig = Math.abs(dig) < dt * 9 ? 0 : dig - Math.sign(dig) * dt * 9; else { if (dig * digital <= 0) dig = digital * .35; dig = clamp(dig + digital * dt * 4.2, -1, 1); } if (Math.abs(dig) > Math.abs(steer)) steer = dig; if (Math.abs(touch.steer) > Math.abs(steer)) steer = touch.steer; if (input.device === 'touch' && racing && tilting() && !thumb()) steer = Math.abs(tilt.steer) > Math.abs(steer) ? tilt.steer : steer; showSteer?.();
   for (const a in touch.held) if (touch.held[a]) held[a] = true; if (touch.held.brake) brake = 1; if (touch.held.gas) gas = 1; if (input.device === 'touch' && settings.autoGas && !brake) gas = input.counting ? (touch.held.drift || touch.held.item ? 1 : 0) : 1;
   const out = {}; for (const q of queue) { if (q === 'pause') out.pause = true; if (settings.manual && q === 'up') gear = Math.min(6, gear + 1); if (settings.manual && q === 'down') gear = Math.max(1, gear - 1); } queue = []; if (direct) gear = direct;
   Object.assign(S, { steer, gas, brake, drift: !!held.drift, item: !!held.item, back: !!(held.back || (input.device === 'keyboard' && held.brake)), gear: settings.manual ? gear : 0, look: !!held.look });

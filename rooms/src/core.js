@@ -4,7 +4,7 @@
    The server never runs the race. Every device runs the same repeatable race (js/sim.js); the server passes on everybody's steering, in one
    order for all, and decides the only thing devices could disagree about: from which tick a lost player is driven by the computer.
 
-   Players send  h {n,dog,v}   set {course,cls}*   go*   stop*   i {r,f,u:[…]}   back {r}   end {r}   x {r,k,h}   c {c}        (* host only)
+   Players send  h {n,dog,kart,v}   set {course,cls}*   go*   stop*   i {r,f,u:[…]}   back {r}   end {r}   x {r,k,h}   c {c}        (* host only)
    Players get   you {id,max}  who {list,host,set,race}  go {…}  i {s,f,u}  a {k}  gone {s,k}  ok {s,k}  log {go,L,more}  stop {}  no {why}  x {s,k,h}  c {c,s} */
 export const MAX_PLAYERS = 8, MAX_BYTES = 1000, DOG_COUNT = 13, COURSE_IDS = ['springlake', 'addison', 'bensenville', 'oswego', 'yorkville'];
 export const TICKS = 60, LAG = 110, SETTLE = 200, LEAD = 2500, RETURN = 45;
@@ -39,7 +39,7 @@ export class RoomCore {
     this.save(ws, { id: was ? was.id : id, key, seq: was ? was.seq : Math.max(0, ...L.map(a => a.seq)) + 1, h: null, set: was ? was.set : null });
     this.send(ws, { t: 'you', id: was ? was.id : id, max: MAX_PLAYERS });
   }
-  roster() { const H = this.host(), L = this.list().map(ws => this.who(ws)).filter(a => a.h).sort((a, b) => a.seq - b.seq); this.tell({ t: 'who', list: L.map(a => ({ id: a.id, n: a.h.n, dog: a.h.dog, v: a.h.v })), host: H ? H.a.id : 0, set: cleanSet(H?.a.set), race: this.running() }); }
+  roster() { const H = this.host(), L = this.list().map(ws => this.who(ws)).filter(a => a.h).sort((a, b) => a.seq - b.seq); this.tell({ t: 'who', list: L.map(a => ({ id: a.id, n: a.h.n, dog: a.h.dog, kart: a.h.kart || 0, v: a.h.v })), host: H ? H.a.id : 0, set: cleanSet(H?.a.set), race: this.running() }); }
 
   allow(ws) { const t = this.now(), r = this.rate.get(ws) || { n: BURST, t, bad: 0 }; r.n = Math.min(BURST, r.n + (t - r.t) / 1000 * PER_SEC); r.t = t; this.rate.set(ws, r);
     if (r.n >= 1) { r.n--; return true; } if (++r.bad > 300) { try { ws.close(4008, 'too much'); } catch { /* closed */ } } return false; }
@@ -50,7 +50,7 @@ export class RoomCore {
     const R = this.race, slot = R ? R.slots.findIndex(s => s.key === a.key) : -1, mine = R && m.r === R.r && slot >= 0 ? R.slots[slot] : null;
     if (m.t === 'c') { if (typeof m.c === 'number' && Number.isFinite(m.c)) this.send(ws, { t: 'c', c: m.c, s: this.now() }); return; }
     if (m.t === 'h') {
-      const first = !a.h; a.h = { n: cleanName(m.n), dog: int(m.dog, 0, DOG_COUNT - 1) ?? 0, v: int(m.v, 0, 1e6) ?? 0 }; this.save(ws, a); this.roster();
+      const first = !a.h; a.h = { n: cleanName(m.n), dog: int(m.dog, 0, DOG_COUNT - 1) ?? 0, kart: int(m.kart, 0, 31) ?? 0, v: int(m.v, 0, 1e6) ?? 0 }; this.save(ws, a); this.roster();
       if (first && slot >= 0 && !R.over) this.replay(ws); return;
     }
     if (!a.h) return;
@@ -68,11 +68,11 @@ export class RoomCore {
     if (this.running()) return; const P = this.list().map(w => this.who(w)).filter(p => p.h);
     if (P.some(p => p.h.v !== P[0].h.v)) { this.send(ws, { t: 'no', why: 'version' }); return; }
     const shuffle = L => { for (let i = L.length - 1; i > 0; i--) { const j = this.random(i + 1); [L[i], L[j]] = [L[j], L[i]]; } return L; };
-    const spare = shuffle(Array.from({ length: DOG_COUNT }, (_, i) => i).filter(d => !P.some(p => p.h.dog === d))), S = P.map(p => ({ key: p.key, id: p.id, n: p.h.n, dog: p.h.dog, live: true, last: -1 }));
-    while (S.length < MAX_PLAYERS) S.push({ key: null, id: 0, n: '', dog: spare.pop(), live: false, last: -1 }); shuffle(S);
+    const spare = shuffle(Array.from({ length: DOG_COUNT }, (_, i) => i).filter(d => !P.some(p => p.h.dog === d))), S = P.map(p => ({ key: p.key, id: p.id, n: p.h.n, dog: p.h.dog, kart: p.h.kart || 0, live: true, last: -1 }));
+    while (S.length < MAX_PLAYERS) S.push({ key: null, id: 0, n: '', dog: spare.pop(), kart: 0, live: false, last: -1 }); shuffle(S);
     const set = cleanSet(a.set), seed = Array.from({ length: 4 }, () => this.random(4294967296).toString(16).padStart(8, '0')).join('');
     this.race = { r: 1 + this.random(1e9), slots: S, at: this.now() + LEAD, max: -1, over: false, log: [] };
-    this.race.go = { t: 'go', r: this.race.r, seed, at: this.race.at, ...set, grid: S.map(s => ({ id: s.id, n: s.n, dog: s.dog })) };
+    this.race.go = { t: 'go', r: this.race.r, seed, at: this.race.at, ...set, grid: S.map(s => ({ id: s.id, n: s.n, dog: s.dog, kart: s.kart })) };
     this.tell(this.race.go); this.roster();
   }
   clock() { return Math.floor((this.now() - this.race.at) / 1000 * TICKS); }
