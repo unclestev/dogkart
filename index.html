@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!-- Only this site's own scripts may run (same rule as the arcade). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' wss://dogkart-rooms.sfailla.workers.dev ws://localhost:8788; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0f6b42">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -30,6 +30,7 @@
   <div class="bones"><img alt="Bones" id="hBoneImg"><b id="hBones">0</b></div>
   <div class="road" id="hRoad"></div>
   <div class="gear" id="hGear" hidden><b id="hGearN">1</b><i><u id="hRpm"></u></i></div>
+  <div class="line" id="hLine" role="status" hidden></div>
   <div class="msg" id="hMsg" role="status"></div>
   <div class="lights" id="lights" hidden><i></i><i></i><i></i></div>
 </div>
@@ -49,6 +50,7 @@
     <nav>
       <button class="sign go" id="bRace">Race</button>
       <button class="sign" id="bTrial">Time trial</button>
+      <button class="sign" id="bOnline" hidden>Friends</button>
       <button class="sign alt" id="bSet">Controls</button>
     </nav>
   </section>
@@ -62,11 +64,26 @@
     <div class="tracks" id="trackList"></div>
     <div class="row"><div class="seg" id="cls"></div><button class="sign go" id="bGo">Start</button></div>
   </section>
+  <section id="friends" hidden>
+    <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Race friends</h2></header>
+    <div class="join">
+      <label>Your name<input id="fName" maxlength="14" autocomplete="off" spellcheck="false" enterkeyhint="done"></label>
+      <label id="fHave">Room code from a friend<input id="fCode" placeholder="ABCD-2345" maxlength="80" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go"></label>
+      <p class="say" id="fSay" role="status"></p>
+      <nav><button class="sign go" id="bJoin">Join room</button><button class="sign" id="bNew">Make a room</button></nav>
+    </div>
+  </section>
+  <section id="lobby" hidden>
+    <header><button class="sign alt sm" id="bLeave">Leave</button><h2 class="sign"><span>Room </span><b id="lCode"></b></h2><button class="sign sm" id="bShare">Send link</button></header>
+    <div class="cols"><ol class="who" id="lList"></ol>
+      <div class="opts"><label>Course<select id="lCourse"></select></label><label>Speed<select id="lCls"></select></label><div class="o">Your dog<button id="bMyDog"></button></div><p class="say" id="lSay" role="status"></p></div></div>
+    <div class="row"><span></span><button class="sign go" id="bBegin">Start race</button></div>
+  </section>
   <section id="set" hidden>
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Controls</h2></header>
     <div class="cols"><div class="opts" id="opts"></div><div class="help" id="help"></div></div>
   </section>
-  <section id="pause" hidden><h2 class="sign">Paused</h2><nav><button class="sign go" id="bResume">Resume</button><button class="sign" id="bRestart">Restart</button><button class="sign alt" id="bQuit">Quit to menu</button></nav></section>
+  <section id="pause" hidden><h2 class="sign" id="pTitle">Paused</h2><nav><button class="sign go" id="bResume">Resume</button><button class="sign" id="bRestart">Restart</button><button class="sign alt" id="bQuit">Quit to menu</button></nav></section>
   <section id="results" hidden><h2 class="sign" id="rTitle">Results</h2><ol id="rList"></ol><p id="rNote"></p><nav><button class="sign go" id="bAgain">Race again</button><button class="sign alt" id="bMenu">Menu</button></nav></section>
 </main>
 <div id="load">Loading</div>

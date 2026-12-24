@@ -9,5 +9,5 @@
 - All code is served from this site (no CDN scripts), matching the arcade's security policy.
 - Towns: house and shop spots are real map data, moved back only to clear the fence. Shop names are invented; downtown rows (`downtown` in `tools/extras.mjs`) are filled in, and marks placed with `at` are not at real spots. Public buildings use real names.
 - Owner asked for Oswego to pass downtown and Oswego High School (orange and navy).
-- Agreed next: online private rooms by code (up to 8, computer dogs fill gaps). The room server is a new Cloudflare Worker: never change existing Cloudflare settings, and ask before putting anything online.
+- Online rooms: `js/net.js`, `rooms/` (see `rooms/README.md`). `core.js` holds copies of the dog count and course ids. New state in `sim.js` must be added to `copyRace` (karts copy themselves). The room server is its own Cloudflare Worker: never change existing Cloudflare settings, and ask before putting anything online.
 - The mutt is modelled on the owner's description: half Husky/German Shepherd, half Staffie/Pit Bull, brindle, lean, about 55 lb.

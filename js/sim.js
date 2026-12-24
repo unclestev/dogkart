@@ -4,7 +4,7 @@ import { clamp, approach, wrapA, dsin, dcos, datan2, dsqrt, makeRng, PI } from '
 import { DOGS } from './dogs.js';
 import { HW } from './track.js';
 
-export const RULES = '2';                // bump when a change would alter how a race plays out
+export const RULES = '3';                // bump when a change would alter how a race plays out
 export const TICK = 1 / 60, LAPS = 3, COUNT = 3.6, GRAV = 24;
 export const CLASSES = [{ id: 'puppy', name: 'Puppy', k: .84, ai: .90 }, { id: 'good', name: 'Good Dog', k: 1, ai: .955 }, { id: 'show', name: 'Best in Show', k: 1.12, ai: .995 }];
 export const ITEMS = ['ball', 'squeaky', 'mud', 'zoom', 'zoom3', 'cone', 'bark', 'squirrel'];
@@ -21,10 +21,10 @@ export function dogStats(k) {
   return { vmax: 25.95 + sp * .36, acc: 9 + ac * 1.55, turn: 1.12 + ha * .085, mass: .7 + we * .2, off: .50 + off * .045, mini: .85 + ac * .08 };
 }
 
-/** racers: [{ dog, human }] in grid order; opts: { cls, laps, trial } */
+/** racers: [{ dog, human }] in grid order; opts: { cls, laps, trial, wait } (wait: seconds after the first person finishes until the race is called) */
 export function createRace(T, seed, racers, opts = {}) {
   const cls = CLASSES[opts.cls ?? 1], rng = makeRng(seed);
-  const G = { T, t: 0, tick: 0, phase: 'count', laps: opts.laps || LAPS, trial: !!opts.trial, cls, karts: [], shots: [], muds: [], ev: [], over: false, rng, finished: 0 };
+  const G = { T, t: 0, tick: 0, phase: 'count', laps: opts.laps || LAPS, trial: !!opts.trial, cls, karts: [], shots: [], muds: [], ev: [], over: false, rng, finished: 0, after: 0, ids: 0, wait: opts.wait || 0 };
   racers.forEach((r, k) => {
     const row = Math.floor(k / 2), i = -5 - row * 3 - (k % 2), lat = k % 2 ? 2.6 : -2.6, p = T.pos(i, lat), idx = ((i % T.n) + T.n) % T.n;
     G.karts.push({
@@ -41,7 +41,7 @@ export function createRace(T, seed, racers, opts = {}) {
   return G;
 }
 
-const inp = {}, loc = {}, tmp = {};
+const inp = {}, loc = {}, tmp = {}, sq = v => v * v;                       // not v ** 2: browsers may round that differently
 const emit = (G, type, K, x) => G.ev.push({ type, k: K ? K.k : -1, ...x });
 
 export function step(G, inputs) {
@@ -60,7 +60,7 @@ export function step(G, inputs) {
   if (G.phase === 'count') return;
   for (let a = 0; a < G.karts.length; a++) for (let b = a + 1; b < G.karts.length; b++) bump(G, G.karts[a], G.karts[b]);
   objects(G, dt); rank(G);
-  const people = G.karts.filter(K => K.human); if ((people.length ? people : G.karts).every(K => K.done)) { G.after = (G.after || 0) + dt; if (G.after > 3) finishRest(G); }
+  const people = G.karts.filter(K => K.human); if ((people.length ? people : G.karts).every(K => K.done) || (G.wait && people.some(K => K.done && G.t - (COUNT - .6) - K.done > G.wait))) { G.after = (G.after || 0) + dt; if (G.after > 3) finishRest(G); }
 }
 
 function launch(G, K) {
@@ -156,10 +156,10 @@ function use(G, K, back) {
   if (it === 'zoom' || it === 'zoom3') return addBoost(K, 1.25, 1);
   if (it === 'cone') { K.cone = 9; return; }
   if (it === 'mud') { if (back !== false) return void G.muds.push({ x: K.x - s * 2.6, z: K.z - c * 2.6, y: K.gy, i: K.i, o: K.k, t: 0 }); }
-  if (it === 'bark') { for (const O of G.karts) if (O !== K && (O.x - K.x) ** 2 + (O.z - K.z) ** 2 < 170) hit(G, O, K, 'bark'); return; }
-  if (it === 'ball') { const d = back ? -1 : 1, v = d > 0 ? Math.max(34, K.v + 12) : 24; G.shots.push({ type: it, x: K.x + s * 2.4 * d, z: K.z + c * 2.4 * d, y: K.gy, vx: s * d * v, vz: c * d * v, i: K.i, lat: K.lat, o: K.k, t: 0, n: 0 }); return; }
+  if (it === 'bark') { for (const O of G.karts) if (O !== K && sq(O.x - K.x) + sq(O.z - K.z) < 170) hit(G, O, K, 'bark'); return; }
+  if (it === 'ball') { const d = back ? -1 : 1, v = d > 0 ? Math.max(34, K.v + 12) : 24; G.shots.push({ id: ++G.ids, type: it, x: K.x + s * 2.4 * d, z: K.z + c * 2.4 * d, y: K.gy, vx: s * d * v, vz: c * d * v, i: K.i, lat: K.lat, o: K.k, t: 0, n: 0 }); return; }
   let target = -1; if (it === 'squirrel') { for (const O of G.karts) if (O !== K && !O.done && (target < 0 || O.prog > G.karts[target].prog)) target = O.k; } else for (const O of G.karts) if (O.prog > K.prog && !O.done && O !== K && (target < 0 || O.prog < G.karts[target].prog)) target = O.k;
-  G.shots.push({ type: it, s: K.prog + 3, lat: K.lat, x: K.x + s * 3, z: K.z + c * 3, y: K.gy, i: K.i, o: K.k, target, t: 0, n: 0 });
+  G.shots.push({ id: ++G.ids, type: it, s: K.prog + 3, lat: K.lat, x: K.x + s * 3, z: K.z + c * 3, y: K.gy, i: K.i, o: K.k, target, t: 0, n: 0 });
 }
 function hit(G, K, by, how) {
   if (K.inv > 0 || K.spin > 0 || K.done) return false;
@@ -169,9 +169,9 @@ function hit(G, K, by, how) {
 }
 function objects(G, dt) {
   const T = G.T;
-  for (const b of G.boxes) { if (b.off > 0) { b.off -= dt; continue; } for (const K of G.karts) if ((K.x - b.x) ** 2 + (K.z - b.z) ** 2 < 2.9 && K.y - b.y < 2.4) { b.off = 4; emit(G, 'box', K, { x: b.x, y: b.y, z: b.z }); if (!K.item && !K.roll && !K.done) K.roll = 1.5; break; } }
-  for (const b of G.bones) { if (b.off > 0) { b.off -= dt; continue; } for (const K of G.karts) if ((K.x - b.x) ** 2 + (K.z - b.z) ** 2 < 2.4 && K.y - b.y < 2.4) { b.off = 12; if (K.bones < MAX_BONES) K.bones++; emit(G, 'bone', K); break; } }
-  for (let q = G.muds.length - 1; q >= 0; q--) { const m = G.muds[q]; m.t += dt; let gone = m.t > 45; for (const K of G.karts) if (!K.air && (m.t > .6 || K.k !== m.o) && (K.x - m.x) ** 2 + (K.z - m.z) ** 2 < 3 && hit(G, K, G.karts[m.o], 'mud')) { gone = true; break; } if (gone) G.muds.splice(q, 1); }
+  for (const b of G.boxes) { if (b.off > 0) { b.off -= dt; continue; } for (const K of G.karts) if (sq(K.x - b.x) + sq(K.z - b.z) < 2.9 && K.y - b.y < 2.4) { b.off = 4; emit(G, 'box', K, { x: b.x, y: b.y, z: b.z }); if (!K.item && !K.roll && !K.done) K.roll = 1.5; break; } }
+  for (const b of G.bones) { if (b.off > 0) { b.off -= dt; continue; } for (const K of G.karts) if (sq(K.x - b.x) + sq(K.z - b.z) < 2.4 && K.y - b.y < 2.4) { b.off = 12; if (K.bones < MAX_BONES) K.bones++; emit(G, 'bone', K); break; } }
+  for (let q = G.muds.length - 1; q >= 0; q--) { const m = G.muds[q]; m.t += dt; let gone = m.t > 45; for (const K of G.karts) if (!K.air && (m.t > .6 || K.k !== m.o) && sq(K.x - m.x) + sq(K.z - m.z) < 3 && hit(G, K, G.karts[m.o], 'mud')) { gone = true; break; } if (gone) G.muds.splice(q, 1); }
   for (let q = G.shots.length - 1; q >= 0; q--) {
     const s = G.shots[q]; s.t += dt; let gone = s.t > (s.type === 'squirrel' ? 22 : 9);
     if (s.type === 'ball') {
@@ -182,8 +182,8 @@ function objects(G, dt) {
       s.lat = approach(s.lat, O && gap < 40 ? O.lat : T.line[s.i] * .5, (gap < 16 ? 16 : 6) * dt); const u = s.s / T.ds, i = Math.floor(u), f = u - i, a = T.pos(i, s.lat, tmp), ax = a.x, ay = a.y, az = a.z, b = T.pos(i + 1, s.lat, tmp); s.px = s.x; s.pz = s.z; s.x = ax + (b.x - ax) * f; s.z = az + (b.z - az) * f; s.y = ay + (b.y - ay) * f; s.i = ((i % T.n) + T.n) % T.n;
       if (O && (gap < -4 || O.done)) gone = true;
     }
-    if (!gone) for (const K of G.karts) { if ((K.k === s.o && (s.type !== 'ball' || s.t < .5)) || K.y - s.y > 2.6) continue; if (s.type === 'squirrel' && K.k !== s.target) continue; if ((K.x - s.x) ** 2 + (K.z - s.z) ** 2 < 3.4 && hit(G, K, G.karts[s.o], s.type)) { gone = true; break; } }
-    if (!gone && s.type !== 'squirrel') for (let m = G.muds.length - 1; m >= 0; m--) if ((G.muds[m].x - s.x) ** 2 + (G.muds[m].z - s.z) ** 2 < 2) { G.muds.splice(m, 1); gone = true; break; }
+    if (!gone) for (const K of G.karts) { if ((K.k === s.o && (s.type !== 'ball' || s.t < .5)) || K.y - s.y > 2.6) continue; if (s.type === 'squirrel' && K.k !== s.target) continue; if (sq(K.x - s.x) + sq(K.z - s.z) < 3.4 && hit(G, K, G.karts[s.o], s.type)) { gone = true; break; } }
+    if (!gone && s.type !== 'squirrel') for (let m = G.muds.length - 1; m >= 0; m--) if (sq(G.muds[m].x - s.x) + sq(G.muds[m].z - s.z) < 2) { G.muds.splice(m, 1); gone = true; break; }
     if (gone) { emit(G, 'poof', null, { x: s.x, y: s.y, z: s.z }); G.shots.splice(q, 1); }
   }
 }
@@ -220,3 +220,13 @@ function drive(G, K, o) {
     if (A.use < -9) o.item = true;
   }
 }
+
+// ---- saving, rewinding and comparing (online races) ----
+const cloneKart = (o, K) => { const laps = o.laps, ai = o.ai; Object.assign(o, K); o.laps = laps; laps.length = 0; for (const v of K.laps) laps.push(v); o.ai = Object.assign(ai, K.ai); };
+/** Makes race D exactly like race S (both made by createRace with the same course and racers). */
+export function copyRace(D, S) {
+  for (const k of ['tick', 't', 'phase', 'over', 'finished', 'after', 'ids']) D[k] = S[k]; D.rng.set(S.rng.get()); D.ev.length = 0;
+  S.karts.forEach((K, i) => cloneKart(D.karts[i], K)); S.boxes.forEach((b, i) => { D.boxes[i].off = b.off; }); S.bones.forEach((b, i) => { D.bones[i].off = b.off; }); D.muds = S.muds.map(m => ({ ...m })); D.shots = S.shots.map(m => ({ ...m }));
+}
+const F = new Float64Array(1), U = new Int32Array(F.buffer);
+export function hashRace(G) { let h = G.tick | 0; const add = v => { F[0] = v; h = Math.imul(h ^ U[0], 16777619); h = Math.imul(h ^ U[1] ^ (h >>> 13), 16777619); }; for (const K of G.karts) { add(K.x); add(K.z); add(K.y); add(K.v); add(K.hd); add(K.prog); add(K.bones); add(K.spin); } for (const s of G.shots) { add(s.x); add(s.z); } for (const v of G.rng.get()) add(v); return h | 0; }

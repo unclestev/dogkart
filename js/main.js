@@ -6,20 +6,21 @@ import { createRace, step, packInput, TICK, CLASSES, COUNT, ITEMS } from './sim.
 import { createView, makePictures } from './view.js';
 import { input, settings, saveSettings, bindTouch, poll, resetGear, setupWheel, cancelWizard, rumble } from './input.js';
 import * as snd from './audio.js';
+import { NetRace, Room, SERVER, newCode, pretty, cleanCode, lastRoom } from './net.js';
 
 const $ = id => document.getElementById(id), el = (t, c, x) => { const e = document.createElement(t); if (c) e.className = c; if (x !== undefined) e.textContent = x; return e; };
 const Q = new URLSearchParams(location.search), low = Q.get('low') === '1' || (matchMedia('(pointer: coarse)').matches && Q.get('low') !== '0');
 const pref = (() => { try { return JSON.parse(localStorage.getItem('dogkart') || '{}'); } catch { return {}; } })(), savePref = () => { try { localStorage.setItem('dogkart', JSON.stringify(pref)); } catch { /* private mode */ } };
 const sel = { dog: dogIndex(pref.dog || 'mutt'), cls: pref.cls ?? 0, course: COURSES.some(c => c.id === Q.get('course')) ? Q.get('course') : 'springlake', trial: false };
-const tracks = {}; let G = null, view, pics, screen = 'title', stack = [], mode = 'demo', me = 0, acc = 0, last = 0, msgT = 0, rollT = 0, wrong = 0, endT = 0, mapBg = null;
+const tracks = {}; let G = null, view, pics, screen = 'title', stack = [], mode = 'demo', me = 0, acc = 0, last = 0, msgT = 0, rollT = 0, wrong = 0, endT = 0, mapBg = null, room = null, net = null, queue = [], turnNo = 0, lostT = 0;
 const seedHex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${(Math.floor(s * 100) / 100).toFixed(2)}`; };
 async function track(id) { return tracks[id] ||= loadTrack((await import(`./tracks/${id}.js`)).default); }
 
 // ---------- screens ----------
-const SCREENS = ['title', 'dogs', 'courses', 'set', 'pause', 'results'];
+const SCREENS = ['title', 'dogs', 'courses', 'friends', 'lobby', 'set', 'pause', 'results'];
 function show(id) { screen = id; for (const s of SCREENS) $(s).hidden = s !== id; $('credit').hidden = id !== 'title'; layoutTouch(); if (id) { const f = $(id).querySelector('.on:not(:disabled)') || $(id).querySelector('.go') || $(id).querySelector('button'); f?.focus({ preventScroll: true }); } }
-const go = id => { stack.push(screen); show(id); }, back = () => { cancelWizard(); if (screen === 'pause') return resume(); if (stack.length) show(stack.pop()); };
+const go = id => { stack.push(screen); show(id); }, back = () => { cancelWizard(); if (screen === 'pause') return resume(); if (screen === 'lobby') return; if (stack.length) show(stack.pop()); };
 function layoutTouch() { $('touch').hidden = !(input.device === 'touch' && !screen && mode === 'race'); $('touch').classList.toggle('left', settings.side === 'left'); document.querySelector('.t-gas').hidden = settings.autoGas; }
 input.onDevice = layoutTouch;
 document.querySelectorAll('[data-back]').forEach(b => { b.onclick = back; });
@@ -31,7 +32,7 @@ function buildMenus() {
   for (const C of COURSES) { const b = el('button', C.id === sel.course ? 'on' : ''), ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 120 120'); for (const [c, w] of [['#4b5054', 11], ['#ffc81f', 1.6]]) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', OUTLINES[C.id]); p.setAttribute('fill', 'none'); p.setAttribute('stroke', c); p.setAttribute('stroke-width', w); p.setAttribute('stroke-linejoin', 'round'); s.append(p); } b.append(s, el('span', '', C.name), el('small', '', C.ready ? C.place : 'Route chosen, not built yet')); b.disabled = !C.ready; b.onclick = () => { sel.course = C.id; [...$('trackList').children].forEach(q => q.classList.toggle('on', q === b)); }; $('trackList').append(b); }
   CLASSES.forEach((c, i) => { const b = el('button', i === sel.cls ? 'on' : '', c.name); b.onclick = () => { sel.cls = i; pref.cls = i; savePref(); [...$('cls').children].forEach((q, k) => q.classList.toggle('on', k === i)); }; $('cls').append(b); });
   $('bRace').onclick = () => { sel.trial = false; go('dogs'); }; $('bTrial').onclick = () => { sel.trial = true; go('dogs'); }; $('bSet').onclick = () => { buildSettings(); go('set'); };
-  $('bDog').onclick = () => { pref.dog = DOGS[sel.dog].id; savePref(); go('courses'); }; $('bGo').onclick = () => start(); $('bResume').onclick = () => resume(); $('bRestart').onclick = $('bAgain').onclick = () => start(); $('bQuit').onclick = $('bMenu').onclick = () => demo();
+  $('bDog').onclick = () => { pref.dog = DOGS[sel.dog].id; savePref(); if (room) { room.sayHello(); stack = []; show('lobby'); return drawLobby(); } go('courses'); }; $('bGo').onclick = () => start(); $('bResume').onclick = () => resume(); $('bRestart').onclick = () => start(); $('bAgain').onclick = () => (room ? lobby() : start()); $('bQuit').onclick = $('bMenu').onclick = () => { leaveRoom(); demo(); };
 }
 function buildSettings() {
   const box = $('opts'); box.replaceChildren(); const say = el('p', 'say', input.wheelName ? 'Wheel found: ' + input.wheelName.slice(0, 48) : input.padName ? 'Controller found: ' + input.padName.slice(0, 48) : 'Plugged-in wheels and controllers show up after you press a button on them.');
@@ -43,19 +44,64 @@ function buildSettings() {
 }
 
 // ---------- races ----------
-async function demo() { mode = 'demo'; stack = []; $('hud').hidden = true; const T = await track('springlake'), o = DOGS.map((_, i) => i).sort(() => Math.random() - .5).slice(0, 8); if (!o.includes(sel.dog)) o[3] = sel.dog; G = createRace(T, seedHex(), o.map(d => ({ dog: d })), { cls: 1, laps: 99 }); for (let i = 0; i < 60 * 9; i++) step(G, []); me = o.indexOf(sel.dog); view.load(G, me); snd.engine(0, 0, 0, false); snd.music(true, 1); show('title'); }
+async function demo(then = 'title') { const turn = ++turnNo; mode = 'demo'; net = null; stack = []; $('hud').hidden = true; const T = await track('springlake'); if (turn !== turnNo) return; const o = DOGS.map((_, i) => i).sort(() => Math.random() - .5).slice(0, 8); if (!o.includes(sel.dog)) o[3] = sel.dog; G = createRace(T, seedHex(), o.map(d => ({ dog: d })), { cls: 1, laps: 99 }); for (let i = 0; i < 60 * 9; i++) step(G, []); me = o.indexOf(sel.dog); view.load(G, me); snd.engine(0, 0, 0, false); snd.music(true, 1); show(then); }
 async function start() {
-  const T = await track(sel.course), others = DOGS.map((_, i) => i).filter(i => i !== sel.dog); for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
-  const field = sel.trial ? [{ dog: sel.dog, human: true }] : [...others.slice(0, 7).map(d => ({ dog: d })), { dog: sel.dog, human: true }]; me = field.length - 1; G = createRace(T, seedHex(), field, { cls: sel.cls, trial: sel.trial }); view.load(G, me); mode = 'race'; acc = 0; endT = 0; wrong = 0; resetGear(); snd.unlock(); snd.music(true, 1); drawMapBg(T); $('hud').hidden = false; $('hGear').hidden = !settings.manual; stack = []; show(''); document.activeElement?.blur(); shown = {}; if (low && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screenOrientationLock()).catch(() => {});
+  const turn = ++turnNo, T = await track(sel.course); if (turn !== turnNo) return; net = null; const others = DOGS.map((_, i) => i).filter(i => i !== sel.dog); for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
+  const field = sel.trial ? [{ dog: sel.dog, human: true }] : [...others.slice(0, 7).map(d => ({ dog: d })), { dog: sel.dog, human: true }]; me = field.length - 1; G = createRace(T, seedHex(), field, { cls: sel.cls, trial: sel.trial }); view.load(G, me); raceOn(T);
+}
+function raceOn(T) {
+  mode = 'race'; acc = 0; lostT = 0; $('hLine').hidden = true; endT = 0; wrong = 0; resetGear(); snd.unlock(); snd.music(true, 1); drawMapBg(T); $('hud').hidden = false; $('hGear').hidden = !settings.manual; stack = []; show(''); document.activeElement?.blur(); shown = {}; if (low && document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().then(() => screenOrientationLock()).catch(() => {});
 }
 const screenOrientationLock = () => globalThis.screen.orientation?.lock?.('landscape').catch(() => {});
-function pause() { if (mode !== 'race' || screen) return; mode = 'paused'; snd.engine(0, 0, 0, false); snd.music(false); $('hud').hidden = true; show('pause'); }
+function pause() { if (mode !== 'race' || screen) return; $('pTitle').textContent = net ? 'The race goes on' : 'Paused'; $('bRestart').hidden = !!net; $('bQuit').textContent = net ? 'Leave the room' : 'Quit to menu'; $('hud').hidden = true; if (!net) { mode = 'paused'; snd.engine(0, 0, 0, false); snd.music(false); } show('pause'); }
 function resume() { mode = 'race'; $('hud').hidden = false; snd.music(true, G.karts[me].lap >= G.laps - 1 ? 1.14 : 1); show(''); last = performance.now(); document.activeElement?.blur(); }
-document.addEventListener('visibilitychange', () => { if (document.hidden) { pause(); snd.music(false); } else if (mode !== 'paused') snd.music(true); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!net) pause(); snd.music(false); } else if (mode !== 'paused') snd.music(true); });
 function results() {
   if (screen === 'results') return; const K = G.karts[me], o = G.karts.slice().sort((a, b) => a.place - b.place); $('rTitle').textContent = G.trial ? 'Time trial' : ['', 'First place! Good dog!', 'Second place', 'Third place'][K.place] || `You finished ${K.place}th`;
-  const key = `${sel.course}:${G.trial ? 'trial' : sel.cls}`, best = (pref.best ||= {}); let note = 'Best lap ' + fmt(K.best); if (G.trial) { const was = best[key]; if (!was || K.done < was) { best[key] = K.done; savePref(); note += was ? `. New record, ${fmt(was - K.done)} faster!` : '. First record set.'; } else note += `. Record ${fmt(was)}`; } $('rNote').textContent = note;
-  $('rList').replaceChildren(...o.map(k => { const li = el('li', k.k === me ? 'me' : ''), im = el('img'); im.src = pics.dogs[DOGS[k.dog].id]; im.alt = ''; li.append(el('span', '', k.place), im, el('span', '', DOGS[k.dog].name), el('span', '', fmt(k.done || 0))); return li; })); $('hud').hidden = true; show('results');
+  $('bAgain').textContent = net ? 'Back to the room' : 'Race again'; $('bMenu').textContent = net ? 'Leave' : 'Menu'; const key = `${sel.course}:${G.trial ? 'trial' : sel.cls}`, best = (pref.best ||= {}); let note = 'Best lap ' + fmt(K.best); if (G.trial) { const was = best[key]; if (!was || K.done < was) { best[key] = K.done; savePref(); note += was ? `. New record, ${fmt(was - K.done)} faster!` : '. First record set.'; } else note += `. Record ${fmt(was)}`; } $('rNote').textContent = note;
+  $('rList').replaceChildren(...o.map(k => { const li = el('li', k.k === me ? 'me' : ''), im = el('img'); im.src = pics.dogs[DOGS[k.dog].id]; im.alt = ''; li.append(el('span', '', k.place), im, el('span', '', net?.go.grid[k.k].n || DOGS[k.dog].name), el('span', '', fmt(k.done || 0))); return li; })); $('hud').hidden = true; show('results');
+}
+
+// ---------- racing friends ----------
+if (!pref.name) pref.name = 'Racer ' + (10 + Math.floor(Math.random() * 90));
+const typed = () => { const v = $('fName').value.replace(/\s+/g, ' ').trim().slice(0, 14); if (v) { pref.name = v; savePref(); } $('fName').value = pref.name; };
+function joinRoom(code) {
+  room?.leave(); room = new Room(code, () => ({ n: pref.name, dog: sel.dog }), { change: drawLobby, go: startOnline, race: m => queue.push(m), stop: () => { if (net) lobby('The host ended the race.'); }, no: () => { $('lSay').textContent = 'Somebody has an older version of the game. Everybody: reload the page.'; },
+    closed: why => { room = null; const f = () => { stack = ['title']; show('friends'); $('fSay').textContent = why + '.'; }; if (net) demo('friends').then(f); else f(); } }); stack = []; $('lSay').dataset.note = ''; show('lobby'); drawLobby();
+}
+function leaveRoom() { room?.leave(); room = null; queue = []; }
+function lobby(note) { $('hud').hidden = true; $('lSay').dataset.note = note || ''; if (net) demo('lobby').then(drawLobby); else { show('lobby'); drawLobby(); } }
+function drawLobby() {
+  if (!room) return; $('lCode').textContent = pretty(room.code); const H = room.isHost; $('lCourse').value = room.set.course; $('lCls').value = room.set.cls; $('lCourse').disabled = $('lCls').disabled = !H; $('bMyDog').textContent = DOGS[sel.dog].name;
+  $('lList').replaceChildren(...Array.from({ length: room.max }, (_, i) => { const p = room.list[i], li = el('li', p ? (p.id === room.id ? 'me' : '') : 'free'); if (!p) { li.append(el('i'), el('span', '', 'Computer')); return li; } const im = el('img'); im.src = pics.dogs[DOGS[p.dog].id]; im.alt = ''; const s = el('span', '', p.n); s.append(el('small', '', DOGS[p.dog].name + (p.id === room.host ? ', host' : ''))); li.append(im, s); return li; }));
+  const host = room.list.find(p => p.id === room.host), note = $('lSay').dataset.note; $('lSay').textContent = room.state === 'wait' ? 'Connecting…' : room.state === 'lost' ? 'No connection. Trying again…' : room.race ? 'A race is running. You are in the next one.' : note ? note : H ? (room.list.length > 1 ? 'You are the host: pick a course and start.' : 'Send the link to friends, or start with computer dogs.') : `Waiting for ${host?.n || 'the host'} to start.`;
+  $('bBegin').hidden = !H; $('bBegin').disabled = room.state !== 'on'; $('bBegin').textContent = room.race ? 'End that race' : 'Start race';
+}
+async function startOnline(g, log) {
+  const slot = g.grid.findIndex(q => q.id === room.id); if (slot < 0) return; const q = queue = []; if (log && net?.go.r === g.r) return net.reset();
+  const turn = ++turnNo; $('lSay').dataset.note = ''; $('lSay').textContent = 'Here we go…'; const T = await track(g.course); if (turn !== turnNo || !room || q !== queue) return;
+  sel.trial = false; me = slot; net = new NetRace(T, g, slot, { now: () => (room ? room.now() : performance.now()), send: m => room?.send(m), perf: () => performance.now(), before: () => view.capture(), nudge: (...a) => view.nudge(...a) }); G = net.shown; view.load(G, me, g.grid.map(p => p.n)); raceOn(T);
+}
+function buildRooms() {
+  $('bOnline').hidden = !SERVER; $('fName').value = pref.name; $('fName').onchange = typed; for (const C of COURSES) if (C.ready) { const o = el('option', '', C.name); o.value = C.id; $('lCourse').append(o); } CLASSES.forEach((c, i) => { const o = el('option', '', c.name); o.value = i; $('lCls').append(o); });
+  $('lCourse').onchange = $('lCls').onchange = () => room?.send({ t: 'set', course: $('lCourse').value, cls: +$('lCls').value });
+  const join = () => { const c = cleanCode($('fCode').value); if (!c) { $('fSay').textContent = 'A room code has 8 letters and numbers, like ABCD-2345.'; return; } typed(); $('fCode').blur(); joinRoom(c); };
+  $('bOnline').onclick = () => { $('fSay').textContent = ''; go('friends'); }; $('bNew').onclick = () => { typed(); joinRoom(newCode()); }; $('bJoin').onclick = join; $('fCode').onkeydown = e => { if (e.key === 'Enter') join(); }; $('fName').onkeydown = e => { if (e.key === 'Enter') $('fName').blur(); };
+  $('bLeave').onclick = () => { leaveRoom(); stack = []; show('title'); }; $('bMyDog').onclick = () => go('dogs'); $('bBegin').onclick = () => room?.send({ t: room.race ? 'stop' : 'go' });
+  $('bShare').onclick = async () => { const url = location.origin + location.pathname + '#room=' + room.code; try { if (navigator.share && matchMedia('(pointer: coarse)').matches) await navigator.share({ title: 'Dog Kart', text: 'Race me in Dog Kart', url }); else { await navigator.clipboard.writeText(url); $('lSay').textContent = 'Link copied. Send it to your friends.'; } } catch (e) { if (e?.name !== 'AbortError') $('lSay').textContent = 'The code is ' + pretty(room.code); } };
+  addEventListener('hashchange', fromLink); addEventListener('pageshow', e => { if (e.persisted && room) location.reload(); });
+}
+/** A link fills in the code and asks for a name first; a refresh goes straight back into the room. */
+function fromLink() {
+  const link = /#room=/.test(location.hash), c = cleanCode(location.hash), was = lastRoom(); if (link) history.replaceState(null, '', location.pathname + location.search); if (!SERVER) return;
+  if (!room && was && (!link || c === was)) return joinRoom(was); if (!link || (room && room.code === c)) return; const racing = !!net; leaveRoom(); if (racing || mode !== 'demo') demo('friends').then(() => ask(c)); else ask(c);
+}
+function ask(c) { stack = ['title']; show('friends'); $('fCode').value = c ? pretty(c) : ''; $('fSay').textContent = c ? 'A friend invited you. Check your name, then join.' : 'That room link is not complete.'; }
+function netFrame(dt) {
+  for (const m of queue.splice(0)) net.take(m); net.frame(packInput(screen || document.hidden ? { steer: 0, gas: 0, brake: 0 } : input.state)); acc = 0;
+  if (net.events.length) { G.ev = net.events; view.events(); heard(); G.ev = []; }
+  const on = room?.state === 'on'; lostT = on && !room.race && !net.ended ? lostT + dt : 0; if (lostT > 5) return lobby('The race was lost with the connection. Start a new one.');      // the server forgot it
+  const t = net.catching ? 'Catching up…' : !on ? 'No connection. Trying again…' : !net.live(me) ? 'The computer is driving for you' : ''; $('hLine').hidden = !t || !!G.karts[me].done; $('hLine').textContent = t;
 }
 
 // ---------- race display ----------
@@ -86,11 +132,11 @@ function cycle(s, d) { s.selectedIndex = (s.selectedIndex + d + s.options.length
 function frame(now) {
   requestAnimationFrame(frame); let dt = Math.min(.1, (now - last) / 1000 || 0); last = now; if (!G) return; input.counting = G.phase === 'count'; const p = poll(dt, mode === 'race' && !screen); if (screen) navigate(p); if (p.pause) { if (mode === 'paused' && screen === 'pause') resume(); else if (screen && screen !== 'pause' && screen !== 'results' && stack.length) back(); else pause(); }
   if (mode === 'paused') { view.draw(1, 0, 'race'); return; }
-  view.lookBack = mode === 'race' && input.state.look; acc += dt; let n = 0; while (acc >= TICK && n++ < 6) { acc -= TICK; view.capture(); const I = []; if (mode === 'race') I[me] = packInput(input.state); step(G, I); view.events(); if (mode === 'race') heard(); } if (n >= 6) acc = 0;
-  const K = G.karts[me], done = mode === 'race' && K.done; if (done && (endT += dt) > 3.6 && (G.over || G.trial)) results();
-  view.draw(acc / TICK, dt, mode === 'demo' || done ? 'orbit' : 'race'); if (screen === 'dogs') view.showroom(sel.dog, dt, $('turn').getBoundingClientRect());
+  view.lookBack = mode === 'race' && input.state.look; acc += dt; let n = 0; if (net && mode === 'race') netFrame(dt); else while (acc >= TICK && n++ < 6) { acc -= TICK; view.capture(); const I = []; if (mode === 'race') I[me] = packInput(input.state); step(G, I); view.events(); if (mode === 'race') heard(); } if (n >= 6) acc = 0;
+  const K = G.karts[me], done = mode === 'race' && K.done; if (done && (endT += dt) > 3.6 && (net ? net.ended : G.over || G.trial)) results(); if (net?.ended && screen !== 'results' && (endT += dt) > 3) results();
+  view.draw(net ? net.part() : acc / TICK, dt, mode === 'demo' || done ? 'orbit' : 'race'); if (screen === 'dogs') view.showroom(sel.dog, dt, $('turn').getBoundingClientRect());
   if (mode === 'race') { if (!screen) hud(dt); snd.engine(Math.abs(K.v), G.phase === 'count' ? .4 + (input.state.gas > .3 ? .5 : 0) : K.rpm, K.boost > 0, !screen); } snd.tickMusic();
 }
-async function boot() { await Promise.race([document.fonts?.load('800 40px Overpass'), new Promise(r => setTimeout(r, 1800))]).catch(() => {}); pics = makePictures(); $('hBoneImg').src = pics.items.bone; view = createView($('c'), { low }); buildMenus(); bindTouch($('touch')); await demo(); $('load').remove(); if (Q.get('go')) { sel.trial = Q.get('go') === 'trial'; await start(); } requestAnimationFrame(frame); }
+async function boot() { await Promise.race([document.fonts?.load('800 40px Overpass'), new Promise(r => setTimeout(r, 1800))]).catch(() => {}); pics = makePictures(); $('hBoneImg').src = pics.items.bone; view = createView($('c'), { low }); buildMenus(); buildRooms(); bindTouch($('touch')); await demo(); $('load').remove(); if (Q.get('go')) { sel.trial = Q.get('go') === 'trial'; await start(); } else fromLink(); requestAnimationFrame(frame); }
 boot().catch(e => { console.error(e); $('load').textContent = 'Dog Kart could not start: ' + e.message; });
-globalThis.DK = { get G() { return G; }, get view() { return view; }, input, settings, get me() { return me; }, packInput };
+globalThis.DK = { get G() { return G; }, get view() { return view; }, input, settings, get me() { return me; }, get net() { return net; }, get room() { return room; }, packInput };
