@@ -1,4 +1,4 @@
-// Sits the downloaded Labrador ("Labrador Dog" by kenchoo, CC BY 4.0, see models/CREDITS.md) in a kart and writes models/dogs/lab.bin, used by all three labs; reshapes it for the breeds without a model of their own. The five that have one come from tools/rig-dogs.py and are seated here the same way.
+// Sits the downloaded Labrador ("Labrador Dog" by kenchoo, CC BY 4.0, see models/CREDITS.md) in a kart and writes models/dogs/lab.bin, used by all three labs; reshapes it for the breeds without a model of their own. The ones that have one come from tools/rig-dogs.py and are seated here the same way.
 //   node tools/build-labs.mjs <folder of the download> <meshoptimizer's meshopt_simplifier.module.js> [all | lab,mutt,...] [results of tools/rig-dogs.py]
 // Bones are turned to point where we want them, front legs reach for the wheel, then the mesh is thinned out and cut into body, head, paws and tail.
 import { readFileSync, writeFileSync } from 'node:fs'; import { pathToFileURL } from 'node:url'; import * as THREE from '../vendor/three/three.module.min.js';
@@ -28,11 +28,12 @@ const DOGS = {
   'husky-real': { rig: 'husky', size: 1.2, hs: 1.46, ruff: .34, near: { body: 14000 } },
   'corgi-real': { rig: 'corgi', size: 1.2, sit: -.12, hs: 1.4, ruff: .32, legs: 1.5 },
   'spanish-real': { rig: 'spanish', size: 1.08, grip: .87, hs: 1.26, ruff: .46 },
-  'pitbull-real': { rig: 'pitbull', size: 1.26, hs: 1.45, ruff: .34 },
   'boxer-real': { rig: 'boxer', size: 1.0, hs: 1.3, ruff: .44, knot: .84, wrap: .6, slack: .03, near: { body: 9000, head: 9000 } },
   lab: {},
   // skinny, about 55 pounds: narrow chest, tucked-up waist, lighter head, small folded ears
   mutt: { ear: [[62, 10], [92, 25], [84, 30], [30, 30]], earS: .8, shape(p) { const b = 1 - ease(p.z, 1.3, 1.9); p.x *= 1 - .15 * b * ease(p.y, .9, 1.4); if (p.y < 1.75 && p.y > .95 && Math.abs(p.x) < .5) p.y += .17 * ease(p.z, -.9, -.35) * (1 - ease(p.z, .2, .9)) * (1 - ease(p.y, 1.1, 1.75)); p.x *= 1 - .06 * ease(p.z, 1.6, 1.9); muzzle(p, 1.04, .94); } },
+  // muscular but lean: deep chest, tucked waist, broad cheeks, a short strong muzzle, small folded ears
+  pitbull: { size: .96, ear: [[62, 10], [92, 25], [84, 30], [30, 30]], earS: .68, hs: 1.08, shape(p) { p.x *= 1 + .17 * ease(p.z, .35, .9) * (1 - ease(p.z, 1.35, 1.8)) * ease(p.y, .9, 1.3); if (p.y < 1.75 && p.y > .95 && Math.abs(p.x) < .5) p.y += .12 * ease(p.z, -.9, -.35) * (1 - ease(p.z, .2, .9)) * (1 - ease(p.y, 1.1, 1.75)); fluff(p, .08); p.x *= 1 + .06 * ease(p.z, 1.65, 1.85); jowl(p, .24); flews(p, .03); muzzle(p, .74, 1.16); } },
   bulldog: { size: .97, ear: [[62, 10], [92, 25], [84, 30], [30, 30]], earS: .66, hs: 1.12, shape(p) { p.x *= 1 + .2 * (1 - ease(p.z, 1.3, 1.8)); fluff(p, .14); p.x *= 1 + .08 * ease(p.z, 1.65, 1.85); jowl(p, .26); flews(p, .06); muzzle(p, .56, 1.3); } },
   dachshund: { earS: 1.16, shape(p) { p.x *= 1 - .1 * (1 - ease(p.z, 1.2, 1.7)); p.x *= 1 - .08 * ease(p.z, 1.6, 1.9); muzzle(p, 1.26, .76); } },
   frenchie: { stand: [.7, .05], ear: up(.96).map((e, k) => [e[0], e[1], [1, .98, .95, .9][k]]), earS: .9, hs: 1.2, shape(p) { p.x *= 1 + .16 * (1 - ease(p.z, 1.3, 1.8)); p.x *= 1 + .1 * ease(p.z, 1.65, 1.85); jowl(p, .2); muzzle(p, .2, 1.34); } },

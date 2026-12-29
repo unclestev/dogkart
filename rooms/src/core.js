@@ -6,7 +6,7 @@
 
    Players send  h {n,dog,kart,v}   set {course,cls}*   go*   stop*   i {r,f,u:[…]}   back {r}   end {r}   x {r,k,h}   c {c}        (* host only)
    Players get   you {id,max}  who {list,host,set,race}  go {…}  i {s,f,u}  a {k}  gone {s,k}  ok {s,k}  log {go,L,more}  stop {}  no {why}  x {s,k,h}  c {c,s} */
-export const MAX_PLAYERS = 8, MAX_BYTES = 1000, DOG_COUNT = 14, COURSE_IDS = ['springlake', 'addison', 'bensenville', 'oswego', 'yorkville', 'lakeshore'];
+export const MAX_PLAYERS = 8, MAX_BYTES = 1000, DOG_COUNT = 15, COURSE_IDS = ['springlake', 'addison', 'bensenville', 'oswego', 'yorkville', 'lakeshore'];
 export const TICKS = 60, LAG = 110, SETTLE = 200, LEAD = 2500, RETURN = 45;
 const PER_SEC = 30, BURST = 90, MAX_IN = 60, LIMIT = 15 * 60 * TICKS;
 

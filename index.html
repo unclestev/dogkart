@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <!-- Only this site's own scripts may run (same rules as the arcade, which shares this address and its sign-in: keep them this strict).
      Pictures from https and wss: are for the arcade's leaderboard (players' pictures, Nostr relays). -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss: https://arcade-referee.sfailla.workers.dev ws://localhost:8788; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' wss: https://arcade-referee.sfailla.workers.dev https://dogkart-saves.sfailla.workers.dev ws://localhost:8788 http://localhost:8789; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#0f6b42">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -57,6 +57,7 @@
       <button class="sign" id="bTrial">Time trial</button>
       <button class="sign" id="bOnline" hidden>Friends</button>
       <button class="sign" id="bScores" hidden>Best times</button>
+      <button class="sign" id="bTrophies">Trophies</button>
       <button class="sign alt" id="bSet">Controls</button>
     </nav>
   </section>
@@ -73,7 +74,7 @@
   <section id="courses" hidden>
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Pick a course</h2></header>
     <div class="tracks" id="trackList"></div>
-    <div class="row"><div class="seg" id="cls"></div><button class="sign go" id="bGo">Start</button></div>
+    <div class="row"><div class="seg" id="cls"></div><div class="seg" id="way" hidden></div><button class="sign go" id="bGo">Start</button></div>
   </section>
   <section id="friends" hidden>
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Race friends</h2></header>
@@ -90,12 +91,29 @@
       <div class="opts"><label>Course<select id="lCourse"></select></label><label>Speed<select id="lCls"></select></label><div class="o">Your dog<button id="bMyDog"></button></div><div class="o">Your kart<button id="bMyKart"></button></div><p class="say" id="lSay" role="status"></p></div></div>
     <div class="row"><span></span><button class="sign go" id="bBegin">Start race</button></div>
   </section>
+  <section id="trophies" hidden>
+    <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Trophies</h2><button class="sign go sm" id="bShop">Spend bones</button></header>
+    <div class="cols"><div><div class="tally"><span><b id="tPts"></b> medal points</span><span><img alt="" id="tBoneImg"><b id="tBones"></b> bones</span></div><p class="say" id="tNext"></p><ol id="ladder"></ol></div>
+      <div><table id="medals"></table><p class="say">Gold is 3 points, silver 2, bronze 1. Finish in the top three, or beat the clock in a time trial.</p><button class="sign sm" id="bMove">Your save</button></div></div>
+  </section>
+  <section id="shop" hidden>
+    <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Spend bones</h2><span class="purse"><img alt="Bones" id="sBoneImg"><b id="sBones"></b></span></header>
+    <div class="pick"><div class="stall"><div class="seg" id="slots"></div><div class="grid" id="shopGrid"></div></div>
+      <aside><div class="turn" id="turnS"></div><div class="info"><h3 id="sName"></h3><p id="sNote"></p><button class="sign go" id="bBuy">Use it</button></div></aside></div>
+  </section>
+  <section id="move" hidden>
+    <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Your save</h2></header>
+    <div class="join"><div id="cloudBox"><p id="cSay"></p><nav><button class="sign go" id="bCloud">Save online</button><button class="sign go" id="bPair">Link another device</button><button class="sign" id="bNostr" hidden>Sign in with Nostr</button></nav></div>
+      <output id="mPair" hidden></output><p class="say" id="mSay" role="status"></p>
+      <label><span id="mWhat">Code from your other device</span><input id="mIn" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" enterkeyhint="done"></label><nav><button class="sign" id="bLoad">Use this code</button></nav>
+      <p id="mLead"></p><output id="mCode"></output><nav><button class="sign sm" id="bCopy">Copy code</button></nav><nav><button class="sign alt sm" id="bLeaveSave">Stop on this device</button><button class="sign alt sm" id="bWipe">Delete online save</button></nav></div>
+  </section>
   <section id="set" hidden>
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Controls</h2></header>
     <div class="cols"><div class="opts" id="opts"></div><div class="help" id="help"></div></div>
   </section>
   <section id="pause" hidden><h2 class="sign" id="pTitle">Paused</h2><nav><button class="sign go" id="bResume">Resume</button><button class="sign" id="bRestart">Restart</button><button class="sign" id="bTilt" hidden></button><button class="sign" id="bFullP" hidden></button><button class="sign" id="bSong">Next song</button><button class="sign alt" id="bQuit">Quit to menu</button></nav><p id="pSong"></p></section>
-  <section id="results" hidden><h2 class="sign" id="rTitle">Results</h2><ol id="rList"></ol><p id="rNote"></p><div id="rPost" hidden></div><nav><button class="sign go" id="bAgain">Race again</button><button class="sign alt" id="bMenu">Menu</button></nav></section>
+  <section id="results" hidden><h2 class="sign" id="rTitle">Results</h2><ol id="rList"></ol><p id="rPrize"></p><p id="rNote"></p><div id="rPost" hidden></div><nav><button class="sign go" id="bAgain">Race again</button><button class="sign alt" id="bMenu">Menu</button></nav></section>
 </main>
 <dialog id="home"><h2>Full screen on iPhone</h2><ol><li>In Safari, tap the Share button.</li><li>Tap <b>Add to Home Screen</b>.</li><li>Open Dog Kart from your Home Screen.</li></ol><button class="sign go" id="bHome">Got it</button></dialog>
 <div id="load"><div><img src="img/logo.webp" width="972" height="816" alt="Dog Kart"><p id="loadT">Loading</p></div></div>

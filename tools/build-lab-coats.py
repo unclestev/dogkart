@@ -49,7 +49,7 @@ noise = lambda f, a=1, b=1, c=1: map_coordinates(vol, [x * f * a, y * f * b, z *
 S = lambda v, a, b: (lambda t: t * t * (3 - 2 * t))(np.clip((v - a) / (b - a), 0, 1)); mix = lambda a, b, t: a + (b - a) * np.asarray(t)[..., None]
 full = lambda h: np.broadcast_to(col(h), pos.shape); leg = 1 - S(y, .95, 1.25)
 iris = blur(eye, 1, 1.5) * (S(sat, .2, .34) * S(lum, .12, .22))[..., None]
-OWN = ('golden', 'husky', 'corgi', 'pitbull', 'mastiff')      # these now come from downloads of their own (tools/rig-dogs.py); their pictures must not be overwritten
+OWN = ('golden', 'husky', 'corgi', 'mastiff')      # these now come from downloads of their own (tools/rig-dogs.py); their pictures must not be overwritten
 def finish(n, base, k, d):
     if n in OWN: return
     B = A * (1 - iris) + iris * np.clip(lum[..., None] * np.array([1.0, 1.75, 2.35], np.float32), 0, 1) if n == 'husky' else A; save(n, B * (1 - fur) + fur * base * coat(np.ones(3, np.float32), k, d))

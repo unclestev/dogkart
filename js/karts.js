@@ -7,5 +7,10 @@ export const KARTS = [
   { id: 'racer', name: 'Racer', note: 'By Keith at Fertile Soil', seat: [.38, -.24], pipes: [.3, .45, -1.05] },
   { id: 'tub', name: 'Bathtub', note: 'Somebody rolled in mud', seat: [.42, -.2], pipes: [.2, .48, -1.2] },
   { id: 'hotdog', name: 'Hot Dog', note: 'Do not eat the kart', seat: [.42, -.2], pipes: [.42, .48, -1.28] },
+  // earned with medals (js/progress.js). file: the model it borrows; metal: its own finish, which paint does not change
+  { id: 'rowboat', name: 'Rowboat', note: 'Straight from the lake', seat: [.42, -.24], pipes: [.14, .5, -1.42], earned: 1 },
+  { id: 'gold', name: 'Gold Kart', note: 'Every medal there is', seat: [.36, -.2], pipes: [.21, .6, -1.24], earned: 1, file: 'classic', metal: ['#f2b632', '#fff0c2'] },
 ];
+/** The karts computer dogs drive: only the ones everybody has. */
+export const COMMON = KARTS.filter(k => !k.earned).length;
 export const kartIndex = id => Math.max(0, KARTS.findIndex(k => k.id === id));

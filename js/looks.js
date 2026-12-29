@@ -9,7 +9,7 @@ const LOOK = {
   husky: { skin: 'husky', model: 'husky-real', bump: null, coat: ['#444c55', '#f0f0ec', 'husky'], earC: '#353c44', fur: .044, dens: 64, comb: 1.3 },
   corgi: { skin: 'corgi', model: 'corgi-real', bump: null, coat: ['#b96f2c', '#f7f0e2', 'corgi'], earC: '#a86224', fur: .03, dens: 68, comb: 1.5 },
   poodle: { skin: 'poodle', model: 'poodle-lab', coat: ['#eadfce', '#f4ecdf', 'solid'], earC: '#dccdb8', fur: .034, dens: 34, comb: 0 },
-  pitbull: { skin: 'pitbull', model: 'pitbull-real', bump: 'pitbull-normal', coat: ['#5d6a78', '#e2e4e6', 'patch', '#ebedee'], earC: '#4f5b67', fur: .008, dens: 95, comb: 1.6 },
+  pitbull: { skin: 'pitbull', model: 'pitbull-lab', coat: ['#5d6a78', '#e2e4e6', 'patch', '#ebedee'], earC: '#4f5b67', fur: .008, dens: 95, comb: 1.6 },
   yellowlab: { skin: 'yellow', coat: ['#dcbb7c', '#efdcb2', 'solid'], earC: '#c59f5c', fur: .015, dens: 84, comb: 1.8 },
   blacklab: { skin: 'black', coat: ['#19191b', '#202023', 'solid'], earC: '#0e0e10', fur: .015, dens: 84, comb: 1.8 },
   smokelab: { skin: 'smoke', coat: ['#4f5257', '#63676d', 'solid'], earC: '#3f4247', fur: .015, dens: 84, comb: 1.8 },
