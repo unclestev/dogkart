@@ -31,6 +31,9 @@ function leafTex() {
 // ---- what each surface does to its colour. vW = place in the world, vN = which way it faces ----
 const SKY = 'vec3 skyAt(vec3 r){vec3 c=mix(vec3(.72,.88,.97),vec3(.10,.36,.80),smoothstep(0.,.75,r.y));float q=texture2D(detail,r.xz/(abs(r.y)+.35)*.055).b;c=mix(c,vec3(1.),smoothstep(.52,.8,q)*.75*smoothstep(.02,.2,r.y));return mix(vec3(.17,.30,.16),c,smoothstep(-.02,.09,r.y));}';
 const HOW = {
+  // ground that runs on under clear water: moving light on the sand, and blue-green with depth
+  bed: 'vec3 n1=texture2D(detail,vW.xz*.31).rgb,n2=texture2D(detail,vW.xz*.021).rgb;diffuseColor.rgb*=1.+(n1.g-.5)*.4+(n1.r-.5)*.22+(n2.b-.5)*.3;float dp=lvl-vW.y;if(dp>0.){vec2 p=vW.xz*.13;float a=texture2D(detail,p+clock*vec2(.011,.008)).b,b=texture2D(detail,p*1.27-clock*vec2(.009,.012)).b,k=max(0.,1.-abs(a-b)*6.);diffuseColor.rgb*=1.+.6*k*k*exp(-dp*.4)*smoothstep(0.,.3,dp);diffuseColor.rgb=mix(diffuseColor.rgb*mix(vec3(1.),vec3(.62,.95,.93),min(1.,dp*.6)),vec3(.012,.13,.2),1.-exp(-dp*.27));}else diffuseColor.rgb*=mix(.72,1.,smoothstep(0.,.22,-dp));',
+  clear: '',
   grass: 'vec3 n1=texture2D(detail,vW.xz*.31).rgb,n2=texture2D(detail,vW.xz*.021).rgb;float k=(n1.g-.5)*.46+(n1.r-.5)*.24;diffuseColor.rgb*=1.+k+(n2.b-.5)*.36;diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(1.24,1.12,.6),smoothstep(.55,.9,n2.g)*.4);',
   leaf: 'vec2 lu=vW.xz*.33+vW.y*vec2(.29,.37);vec3 n1=texture2D(detail,lu).rgb;float k=n1.g*.75+n1.r*.25;diffuseColor.rgb*=.66+k*.74;diffuseColor.rgb+=vec3(.05,.07,0.)*smoothstep(.6,.9,k);',
   wall: `vec3 N=normalize(vN);if(vMt<.5||vMt>5.5){vec2 lu=vW.xz*.4+vW.y*vec2(.05,.55);diffuseColor.rgb*=.93+texture2D(detail,lu).r*.14;}else if(vMt<4.5){vec2 h=normalize(vec2(N.z,-N.x)+1e-5);vec2 wu=vec2(dot(vW.xz,h),vW.y/max(.3,sqrt(1.-N.y*N.y)));if(abs(N.y)>.96)wu=vW.xz;vec4 w=texture2D(walls,wu/2.56);float a=vMt<1.5?w.r:vMt<2.5?w.g:vMt<3.5?w.b:w.a;a*=1.9922;vec3 t=vec3(a);if(vMt<1.5)t=mix(vec3(a*.98,a*.95,a*.93),vec3(a)*vec3(1.05,1.04,1.02),smoothstep(1.2,1.32,a));diffuseColor.rgb*=t;diffuseColor.rgb*=.86+texture2D(detail,vec2(wu.x*.05,vW.y*.035)).b*.28;}else{vec3 E=normalize(vW-cameraPosition),R=reflect(E,N);float f=pow(1.-clamp(-dot(E,N),0.,1.),2.4);glassGlow=skyAt(R)*(.30+.62*f);diffuseColor.rgb*=.38;}`,
@@ -39,16 +42,16 @@ const HOW = {
   get canopy() { return this.leaf + 'diffuseColor.rgb*=.68;'; },      // trees further off: solid crowns, much quicker to draw
 };
 const COMMON = 'varying vec3 vW;uniform sampler2D detail;', PUT = 'vec4 dW=vec4(transformed,1.);\n#ifdef USE_INSTANCING\ndW=instanceMatrix*dW;\n#endif\nvW=(modelMatrix*dW).xyz;';
-export function detail(m, how) {
-  const wall = how === 'wall', wet = how === 'water', green = how === 'leaf'; if (green) { m.map = leafTex(); m.alphaTest = .42; m.side = THREE.DoubleSide; }
-  m.onBeforeCompile = s => { s.uniforms.detail = { value: noiseTex() }; if (wall) s.uniforms.walls = { value: wallTex() };
+export function detail(m, how, lvl = 0) {
+  const wall = how === 'wall', clear = how === 'clear', bed = how === 'bed', wet = how === 'water' || clear, green = how === 'leaf'; if (green) { m.map = leafTex(); m.alphaTest = .42; m.side = THREE.DoubleSide; }
+  m.onBeforeCompile = s => { s.uniforms.detail = { value: noiseTex() }; if (bed) { s.uniforms.clock = clock; s.uniforms.lvl = { value: lvl }; } if (wall) s.uniforms.walls = { value: wallTex() };
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;' + (wall ? 'attribute float mt;varying float vMt;varying vec3 vN;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\n' + PUT + (wall ? 'vMt=mt;vec3 dN=normal;\n#ifdef USE_INSTANCING\ndN=mat3(instanceMatrix)*dN;\n#endif\nvN=mat3(modelMatrix)*dN;' : ''));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + COMMON + (wall || wet ? SKY : '') + (wall ? 'uniform sampler2D walls;varying float vMt;varying vec3 vN;' : '')).replace('#include <color_fragment>', '#include <color_fragment>\n' + (wall ? 'vec3 glassGlow=vec3(0.);' : '') + '{' + HOW[how] + '}');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\n' + COMMON + (bed ? 'uniform float clock,lvl;' : '') + (wall || wet ? SKY : '') + (wall ? 'uniform sampler2D walls;varying float vMt;varying vec3 vN;' : '')).replace('#include <color_fragment>', '#include <color_fragment>\n' + (wall ? 'vec3 glassGlow=vec3(0.);' : '') + '{' + HOW[how] + '}');
     if (green) s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', EVEN);
     if (wall) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight+=glassGlow;\n#include <opaque_fragment>');
     // sunlight glowing through the leaves when you look towards the sun
     if (green) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '{vec3 E=normalize(vW-cameraPosition);float b=pow(max(0.,dot(E,normalize(vec3(.55,.55,.35)))),3.);outgoingLight+=diffuseColor.rgb*vec3(1.0,1.05,.35)*b*.55;}\n#include <opaque_fragment>');
-    if (wet) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '{vec3 E=normalize(vW-cameraPosition),n=normalize(vec3(texture2D(normalMap,vNormalMapUv).x-.5,3.2,texture2D(normalMap,vNormalMapUv).y-.5));float f=.12+.88*pow(1.-clamp(-dot(E,n),0.,1.),3.);outgoingLight=mix(outgoingLight,skyAt(reflect(E,n)),f*.85);}\n#include <opaque_fragment>'); };
+    if (wet) s.fragmentShader = s.fragmentShader.replace('#include <opaque_fragment>', '{vec3 E=normalize(vW-cameraPosition),n=normalize(vec3(texture2D(normalMap,vNormalMapUv).x-.5,3.2,texture2D(normalMap,vNormalMapUv).y-.5));float f=' + (clear ? '.05+.62*pow(1.-clamp(-dot(E,n),0.,1.),4.5)' : '.12+.88*pow(1.-clamp(-dot(E,n),0.,1.),3.)') + ';outgoingLight=mix(outgoingLight,skyAt(reflect(E,n)),f*.85);' + (clear ? 'diffuseColor.a=.1+.9*min(1.,f*1.1);' : '') + '}\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'detail' + how; return m;
 }
 /** For signs: the writing reads the right way round from behind too. */

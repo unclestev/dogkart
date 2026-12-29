@@ -4,11 +4,11 @@ Kart racing with dogs, on courses that follow real roads. Runs in the browser: p
 
 **Play:** https://unclestev.github.io/dogkart/
 
-- **Dogs:** 13 breeds, each with its own speed, pickup, handling, weight and off-road grip.
+- **Dogs:** 14 breeds, each with its own speed, pickup, handling, weight and off-road grip.
 - **Karts:** six to pick from. They only change the looks, so every kart is fair.
-- **Courses:** Spring Lake (Traverse City, MI), Addison, Bensenville, Oswego and Yorkville (IL). Map: `docs/routes.svg`.
+- **Courses:** Spring Lake (Traverse City, MI), Addison, Bensenville, Oswego and Yorkville (IL). Win Spring Lake to unlock Spring Lake Shore, off road around the water. Map: `docs/routes.svg`.
 - **Full screen:** a button on the title and pause screens, or F on a keyboard. iPhones only allow it from the Home Screen (Share, Add to Home Screen); the button explains that.
-- **Hazards:** mail and garbage trucks, a tractor, geese, swans, a sandy hill (slow going unless you boost or keep to the packed side), skunks, burst hydrants, sprinklers and roadworks, each with a warning sign.
+- **Hazards:** mail and garbage trucks, a tractor, geese, swans, a sandy hill (slow going unless you boost or keep to the packed side), skunks, burst hydrants, sprinklers and roadworks; at the lake frogs, a snapping turtle, black bears and a giant bass that grabs you; each with a warning sign.
 - **Steering:** thumb, tilting the phone (Controls or the pause screen), keys, stick or wheel.
 - **Modes:** race against 7 computer dogs, a time trial, or up to 8 friends in a private room with a code. Time trials can be posted to the UncleStev Arcade's verified leaderboards.
 
@@ -28,6 +28,7 @@ No build step. Serve the folder (`node tools/serve.mjs`) and open it. Tests: `np
 | `tools/routes.mjs`, `tools/extras.mjs` | Which real roads each course follows; its jumps, boosts and items |
 | `tools/build-tracks.mjs` | Builds a course: `node tools/build-tracks.mjs springlake` |
 | `js/town.js`, `js/landmarks.js` | Town scenery and landmark models (`tools/landmark-view.html` shows them) |
+| `tools/build-lake.mjs`, `js/lakeside.js`, `js/critters.js` | The off-road lake course: its builder, the lake and shore, the animals |
 | `tools/tour.html` | Contact sheet of a course (`?c=oswego&at=0,.1&h=45`) |
 | `tools/dog-view.html` | Viewer for dogs and karts (`?dog=mutt&kart=1&yaw=0.5`) |
 | `tools/build-labs.mjs`, `tools/build-lab-coats.py` | Turn the downloaded Labrador into the labs and the breeds without a model of their own: shape, pose, coats |
@@ -36,4 +37,4 @@ No build step. Serve the folder (`node tools/serve.mjs`) and open it. Tests: `np
 | `tools/build-dogs.mjs`, `tools/build-own-karts.mjs`, `tools/build-karts.mjs` | Make the files in `models/` |
 | `tools/build-logo.py`, `tools/logo.html` | Make the logo and app icon |
 
-Map data © OpenStreetMap contributors, available under the Open Database License. Ground heights: Open-Meteo (Copernicus DEM). 3D: three.js (MIT, `vendor/three`).
+Map data © OpenStreetMap contributors, available under the Open Database License. Ground heights: Open-Meteo (Copernicus DEM). Docks, islands and depths at Spring Lake: traced from USGS aerial photos (public domain). 3D: three.js (MIT, `vendor/three`).

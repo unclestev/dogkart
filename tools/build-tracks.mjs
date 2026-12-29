@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { ROUTES } from './routes.mjs';
 import { loadOsm, followRoute } from './route.mjs';
 import { EXTRAS } from './extras.mjs';
+import { clamp, smoothstep, resample, resampleOpen, smooth, blurLoop, blur, radius, nearest, polyArea, inPoly, polyDist, simplify, rings, runs } from './geom.mjs';
 let LANDMARKS = {}; try { ({ LANDMARKS } = await import('../js/landmarks.js')); } catch (e) { console.log('no landmarks yet:', e.message); }
 
 const DS = 2, WALL = 13, VEXAG = 1.7, MINR = 21;
@@ -162,18 +163,3 @@ function build(id) {
   console.log(id, { n, lap: n * DS, S: +S.toFixed(3), minR: +minR.toFixed(1), maxSlope: +slope.toFixed(3), nearestOtherPart: +close.toFixed(1), houses: out.houses.length, buildings: bld.length, landmarks: lm.length, gap, bridges, rail: rail.length, xing, side: roads.length, signs: out.signs.map(s => s[2]).join(', '), waters: waters.map(w => w.name).join(','), trail: out.trail, y: [Math.min(...Y), Math.max(...Y)].map(v => +v.toFixed(1)) });
   if (process.env.LAYOUT) { console.log('  roads', out.road.map(([i, r]) => (i / n).toFixed(3) + ' ' + roadList[r]).join(' | ')); let c = '', st = null; for (let i = 0; i < n; i++) { const t = radius(P, i) < 60; if (t && st === null) st = i; if (!t && st !== null) { c += (st / n).toFixed(3) + '-' + (i / n).toFixed(3) + ' '; st = null; } } console.log('  corners', c); }
 }
-function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
-function smoothstep(a, b, v) { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); }
-function resample(P) { let L = 0; const n = P.length, c = [0]; for (let i = 0; i < n; i++) { const q = P[(i + 1) % n]; L += hyp(q.x - P[i].x, q.z - P[i].z); c.push(L); } const m = Math.round(L / DS), o = []; let k = 0; for (let j = 0; j < m; j++) { const s = L * j / m; while (c[k + 1] <= s) k++; const t = (s - c[k]) / (c[k + 1] - c[k] || 1), a = P[k], b = P[(k + 1) % n]; o.push({ x: a.x + (b.x - a.x) * t, z: a.z + (b.z - a.z) * t, road: a.road }); } return o; }
-function resampleOpen(g, d) { const o = [g[0]]; for (let i = 1; i < g.length; i++) { const a = g[i - 1], b = g[i], m = Math.max(1, Math.round(hyp(b[0] - a[0], b[1] - a[1]) / d)); for (let k = 1; k <= m; k++) o.push([a[0] + (b[0] - a[0]) * k / m, a[1] + (b[1] - a[1]) * k / m]); } return o; }
-function smooth(P, sig) { const n = P.length, w = []; for (let k = -3 * sig; k <= 3 * sig; k++) w.push([k, Math.exp(-k * k / 2 / sig / sig)]); const W = w.reduce((s, q) => s + q[1], 0); return P.map((p, i) => { let x = 0, z = 0; for (const [k, a] of w) { const q = P[(i + k + n) % n]; x += q.x * a; z += q.z * a; } return { ...p, x: x / W, z: z / W }; }); }
-function blurLoop(a, r) { for (let t = 0; t < 3; t++) a = a.map((_, i) => { let s = 0; for (let k = -r; k <= r; k++) s += a[(i + k + a.length) % a.length]; return s / (2 * r + 1); }); return a; }
-function blur(h, n) { return h.map((_, q) => { const i = q % n, j = Math.floor(q / n); let s = 0, c = 0; for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) if (i + a >= 0 && j + b >= 0 && i + a < n && j + b < n) { const w = a || b ? 1 : 3; s += h[(j + b) * n + i + a] * w; c += w; } return s / c; }); }
-function radius(P, i) { const n = P.length, a = P[(i + n - 3) % n], b = P[i], c = P[(i + 3) % n], A = hyp(b.x - c.x, b.z - c.z), B = hyp(a.x - c.x, a.z - c.z), C = hyp(a.x - b.x, a.z - b.z), K = Math.abs((b.x - a.x) * (c.z - a.z) - (b.z - a.z) * (c.x - a.x)) / 2; return K < 1e-6 ? 1e9 : A * B * C / 4 / K; }
-function nearest(P, x, z) { let d = 1e9, i = 0; P.forEach((p, k) => { const e = hyp(p.x - x, p.z - z); if (e < d) { d = e; i = k; } }); return { d, i }; }
-function polyArea(g) { let s = 0; g.forEach((p, i) => { const q = g[(i + 1) % g.length]; s += p[0] * q[1] - q[0] * p[1]; }); return s / 2; }
-function inPoly(g, x, z) { let c = false; for (let i = 0, j = g.length - 1; i < g.length; j = i++) if ((g[i][1] > z) !== (g[j][1] > z) && x < (g[j][0] - g[i][0]) * (z - g[i][1]) / (g[j][1] - g[i][1]) + g[i][0]) c = !c; return c; }
-function polyDist(g, x, z) { let d = 1e9; for (let i = 0, j = g.length - 1; i < g.length; j = i++) { const a = g[j], b = g[i], dx = b[0] - a[0], dz = b[1] - a[1], t = clamp(((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1), 0, 1); d = Math.min(d, hyp(a[0] + dx * t - x, a[1] + dz * t - z)); } return d; }
-function simplify(g, e) { const o = [g[0]]; for (const p of g) if (hyp(p[0] - o.at(-1)[0], p[1] - o.at(-1)[1]) > e * 3) o.push(p); return o; }
-function rings(m) { const L = m.map(g => g.slice()), out = [], k = p => p.join(); while (L.length) { let r = L.shift(), go = true; while (go && k(r[0]) !== k(r.at(-1))) { go = false; for (let i = 0; i < L.length; i++) { const g = L[i]; if (k(g[0]) === k(r.at(-1))) r = r.concat(g.slice(1)); else if (k(g.at(-1)) === k(r.at(-1))) r = r.concat(g.slice(0, -1).reverse()); else continue; L.splice(i, 1); go = true; break; } } out.push(r); } return out; }
-function runs(a) { const o = []; a.forEach((v, i) => { if (!i || v !== a[i - 1]) o.push([i, v]); }); return o; }

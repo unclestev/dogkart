@@ -1,5 +1,6 @@
 # Gives the downloaded standing dogs a skeleton with the same bones as the Labrador, so tools/build-labs.mjs can seat them the same way. Also shrinks their pictures.
-#   python tools/rig-dogs.py <folder with the unzipped downloads> <folder for the results> [golden,husky,corgi,spanish,pitbull]
+#   python tools/rig-dogs.py <folder with the unzipped downloads> <folder for the results> [golden,husky,corgi,spanish,pitbull,boxer]
+# The boxer is a scan: run tools/clean-scan.py first and put its result in <downloads>/boxer.
 # Joints below are read off each dog standing straight, feet at 0, about 3 units from rump to chest: (height, forward).
 import json, sys, os
 import numpy as np
@@ -13,6 +14,7 @@ DOGS = {
     'husky': dict(dir='husky_dog', turn=0, yaw=0, look=26, spine=[(1.32, -.9), (1.3, -.35), (1.28, .2), (1.28, .72)], neck=[(1.42, .95), (1.58, 1.15), (1.68, 1.32)], head=(1.8, 1.55, .08), nose=(1.52, 1.98, .28), front=[(1.15, .75), (.85, .7), (.22, .78), (.07, .88)], hind=[(1.32, -.75), (.95, -.45), (.5, -1.0), (.12, -.95), (.05, -.8)], tail=[(1.5, -1.05), (1.0, -1.5)], r=.86),
     'corgi': dict(dir='corgi_dog', turn=1, yaw=0, look=0, spine=[(.9, -1.2), (.85, -.55), (.82, .05), (.85, .5)], neck=[(1.12, .62), (1.32, .75), (1.48, .87)], head=(1.68, 1.05, 0), nose=(1.55, 1.6, 0), front=[(.72, .5), (.46, .45), (.14, .5), (.06, .62)], hind=[(.85, -1.15), (.52, -.98), (.32, -1.35), (.1, -1.3), (.05, -1.15)], tail=None, r=.9),
     'spanish': dict(dir='spanish_mastiff', turn=1, yaw=None, look=36, spine=[(1.5, -1.05), (1.48, -.4), (1.45, .15), (1.45, .72)], neck=[(1.65, .95), (1.82, 1.12), (1.92, 1.25)], head=(2.05, 1.42, .14), nose=(1.92, 1.88, .52), front=[(1.32, .8), (1.0, .68), (.3, .8), (.1, .95)], hind=[(1.5, -1.0), (1.05, -.75), (.5, -1.35), (.14, -1.3), (.06, -1.12)], tail=[(1.6, -1.45), (.45, -1.75)], r=1.12),
+    'boxer': dict(dir='boxer', turn=0, yaw=0, look=61, spine=[(2.05, -1.1), (2.05, -.4), (2.05, .2), (2.1, .75)], neck=[(2.38, .98), (2.65, 1.12), (2.86, 1.2)], head=(3.08, 1.3, .32), nose=(3.2, 1.78, 1.05), front=[(1.72, .85), (1.25, .72), (.35, .74), (.1, .9)], hind=[(2.05, -.95), (1.3, -1.0), (.7, -2.0), (.18, -2.12), (.08, -1.95)], hindR=[(2.05, -.95), (1.25, -.85), (.66, -1.45), (.18, -1.27), (.08, -1.1)], tail=[(2.38, -1.22), (2.48, -1.6)], r=1.3),      # it stands with one hind leg stretched back
     'pitbull': dict(dir='pitbull', fit=1.36)      # its body was saved this much bigger than its bones, eyes, teeth and claws,
 }
 def load(d):
@@ -58,6 +60,7 @@ def spread(im, U, I):          # carry the coat past the edge of each patch, so 
     k = distance_transform_edt(~binary_erosion(np.asarray(c), iterations=1), return_distances=False, return_indices=True); return Image.fromarray(a[k[0], k[1]])
 def picture(id, g, d, U, I):
     m = g['materials'][0]; f = lambda t: d + '/' + g['images'][g['textures'][t['index']]['source']]['uri']; o = os.path.join(HERE, '..', 'models', 'dogs', 'lab-')
+    if id == 'boxer': return [Image.open(f(m[k])).convert('RGB').save(f'{o}{id}{n}.webp', quality=q, method=6) for k, n, q in (('normalTexture', '-normal', 80),)] + [Image.open(f(m['pbrMetallicRoughness']['baseColorTexture'])).save(f'{o}{id}.webp', quality=84, method=6)]      # already drawn at its final size
     im = Image.open(f(m['pbrMetallicRoughness']['baseColorTexture'])).convert('RGB'); spread(im, U, I).resize((1024, 1024), Image.LANCZOS).save(f'{o}{id}.webp', quality=86, method=6)
     if id in ('golden', 'pitbull') and 'normalTexture' in m: Image.open(f(m['normalTexture'])).convert('RGB').resize((1024, 1024), Image.LANCZOS).save(f'{o}{id}-normal.webp', quality=82, method=6)
 def rig(id, D):
@@ -75,7 +78,7 @@ def rig(id, D):
     hy, hz, hx = D['head']; R['Head'] = [hx, hy, hz]; nose = np.array([D['nose'][2], D['nose'][0], D['nose'][1]])
     for s, sg in (('L', 1), ('R', -1)):
         for key, nm in (('front', ['FrontUpperLeg', 'FrontLowerLeg', 'IKFrontLeg', 'FF']), ('hind', ['BackLeg', 'BackUpperLeg', 'BackLowerLeg', 'IKBackLeg', 'FFB'])):
-            J = D[key]; fz = J[-1][1]; low = (y < .12) & (np.abs(z - fz) < .55) & (x * sg > .02); c0 = np.array([x[low].mean(), z[low].mean()]); shift = c0[1] - np.mean([J[-1][1], J[-2][1]]); path = {}      # follow the leg up from its paw
+            J = D.get(key + s, D[key]); fz = J[-1][1]; low = (y < .12) & (np.abs(z - fz) < .55) & (x * sg > .02); c0 = np.array([x[low].mean(), z[low].mean()]); shift = c0[1] - np.mean([J[-1][1], J[-2][1]]); path = {}      # follow the leg up from its paw
             cur = c0.copy()
             for Y in np.arange(.06, J[1][0] if key == 'front' else J[2][0] + .05, .05):
                 k = (np.abs(y - Y) < .05) & (np.hypot(x - cur[0], z - cur[1]) < .2) & (x * sg > 0)
@@ -106,7 +109,7 @@ def rig(id, D):
     E = inv[I.reshape(-1, 3)]; e = np.concatenate([E[:, [0, 1]], E[:, [1, 2]], E[:, [2, 0]]]); A = coo_matrix((np.ones(len(e) * 2), (np.r_[e[:, 0], e[:, 1]], np.r_[e[:, 1], e[:, 0]])), shape=(m, m)).tocsr(); A.setdiag(0); A.eliminate_zeros(); A.data[:] = 1; A = diags(1 / np.maximum(np.asarray(A.sum(1)).ravel(), 1)) @ A
     steps = 14
     for _ in range(steps): W = W * .4 + (A @ W) * .6
-    top = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, top, 1); w /= w.sum(1, keepdims=True); write(id, P, N, U, I, names, [R[n] for n in names], top[inv], w[inv], dict(look=D['look'], nose=list(map(float, nose)))); print('  cells', m, {n: [round(float(q), 2) for q in v] for n, v in R.items() if n.endswith('.L') or n in ('Back', 'Head')})
+    top = np.argsort(-W, 1)[:, :4]; w = np.take_along_axis(W, top, 1); w /= w.sum(1, keepdims=True); write(id, P, N, U, I, names, [R[n] for n in names], top[inv], w[inv], dict(look=D['look'], nose=list(map(float, nose)), eyes=g.get('eyes', []))); print('  cells', m, {n: [round(float(q), 2) for q in v] for n, v in R.items() if n.endswith('.L') or n in ('Back', 'Head')})
 def own(id, P, U, I, B, fit):         # the pit bull brought its own skeleton: same joints, other names
     NM = {'Root_M': 'Back', 'RootPart1_M': 'Back', 'Spine1_M': 'Torso', 'Spine1Part1_M': 'Torso2', 'Chest_M': 'Torso3', 'Neck_M': 'Neck1', 'NeckPart1_M': 'Neck2', 'NeckPart2_M': 'Neck3', 'NeckPart3_M': 'Neck3', 'Head_M': 'Head', 'Jaw_M': 'Head', 'joint1': 'Head'}
     for s in 'LR': NM |= {f'Ear_{s}': 'Head', f'Ear02_{s}': 'Head', f'frontRump_{s}': f'FrontShoulder.{s}', f'frontHip_{s}': f'FrontUpperLeg.{s}', f'frontKnee_{s}': f'FrontLowerLeg.{s}', f'frontAnkle_{s}': f'IKFrontLeg.{s}', f'frontToes_{s}': f'FF.{s}', f'backRump_{s}': f'BackLeg.{s}', f'backHip_{s}': f'BackUpperLeg.{s}', f'backKnee_{s}': f'BackLowerLeg.{s}', f'backAnkle_{s}': f'IKBackLeg.{s}', f'backToes_{s}': f'FFB.{s}'}

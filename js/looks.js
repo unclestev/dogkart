@@ -16,6 +16,7 @@ const LOOK = {
   // the owner's own dog: mostly black, copper brindling, left front leg white half way up
   mutt: { skin: 'mutt', model: 'mutt-lab', coat: ['#1a1614', '#1f1916', 'brindle', '#8f4a20'], earC: '#110e0d', fur: .014, dens: 84, comb: 1.8 },
   bulldog: { skin: 'bulldog', model: 'bulldog-lab', coat: ['#eeeae2', '#f6f2ea', 'patch', '#8a5a36'], earC: '#8a5a36', fur: .008, dens: 95, comb: 1.6 },
+  boxer: { skin: 'boxer', model: 'boxer-real', bump: 'boxer-normal', coat: ['#6d3c20', '#f0ebe0', 'mask', '#1d1614'], earC: '#5c3119', fur: .008, dens: 95, comb: 1.6 },
   mastiff: { name: 'Spanish Mastiff', skin: 'spanish', model: 'spanish-real', bump: null, coat: ['#bd9155', '#cfa76d', 'mask', '#1d1715'], earC: '#1d1715', fur: .01, dens: 90, comb: 1.6 },
 };
 export const look = D => ({ ...D, ...LOOK[D.id] });
