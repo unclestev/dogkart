@@ -1,25 +1,84 @@
 // Town scenery: real building spots, storefronts, street lamps, railroads, bridges and landmarks. Used by world.js for courses with look 'town'.
 import * as THREE from '../vendor/three/three.module.min.js';
 import { Builder } from './dogmodel.js';
-import { canvasTex, FONT } from './world.js';
+import { canvasTex } from './world.js';
 import { LANDMARKS } from './landmarks.js';
+import { MT, FONT } from './shade.js';
 import { HW } from './track.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
-// invented shop names: no real businesses
-const SHOPS = [['BARK & BEAN', '#4a2f22', '#ffe9c4'], ['THE DAILY TREAT', '#b3263a', '#fff4e0'], ['FETCH HARDWARE', '#1f4e79', '#ffd34d'], ['PAWN SHOP', '#2b2b30', '#f4c542'], ['WAG & WASH', '#1f8a8a', '#ffffff'], ['GOOD BOY GRILL', '#7a1f1f', '#ffdf9e'], ['TAILS TAVERN', '#23402c', '#f0d9a0'], ['BISCUIT BAKERY', '#e8a13a', '#3a2414'], ['ROLLOVER RECORDS', '#5a2d82', '#ffd9f2'], ['BONE APPETIT', '#f3ead6', '#8a2f1f'], ['LEASH & LUGGAGE', '#33526b', '#f2efe6'], ['MUTTS BARBER', '#ffffff', '#b3263a'], ['KIBBLE MART', '#2f7a3a', '#ffffff'], ['PUPPERONI PIZZA', '#c4321f', '#fff2cc'], ['SIT STAY YOGA', '#7fae8e', '#1d2f28'], ['SQUEAKY TOYS', '#f0b429', '#7a1f4f']];
-const BRICK = ['#9c4f3a', '#b56a4c', '#c9ab84', '#8a5a48', '#d9cdb8', '#7b6a5e', '#a8473a', '#6f7f86'], SIDING = ['#e9e4d6', '#c7d3d6', '#d9c7a4', '#9fb0a2', '#b9c4d4', '#e6d3b8', '#a7655a', '#8796a5'], ROOF = ['#4a4d52', '#5b4a40', '#3f4a50', '#6a5548'];
+const BRICK = ['#a5523b', '#b96d4e', '#c9a57c', '#8f5a48', '#b08a6a', '#9a4338', '#c4b49a'], PAINTED = ['#e6dfcf', '#7f98a3', '#8fa58c', '#c9b48f', '#5f7480', '#d9c3ae', '#93705e'], SIDING = ['#efeadc', '#c3d3d9', '#dcc9a2', '#9fb59f', '#b5c4d8', '#ecd7b8', '#b0685a', '#7f93a6', '#e9e2ea'], ROOF = ['#565a61', '#6b5649', '#47535a', '#7a5f50', '#5d4a4a'];
+const pick2 = (a, h) => a[h % a.length], hash = s => { let h = 7; for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0; return h; };
+// ---- lettering: names are real, the lettering is ours (plain type, no logos) ----
+const SERIF = 'Georgia, "Times New Roman", serif', SLAB = 'Rockwell, "Roboto Slab", Georgia, serif', HAND = '"Segoe Script", "Snell Roundhand", "Brush Script MT", cursive', FAT = '"Arial Black", "Helvetica Neue", Arial, sans-serif';
+const LOOK = [ // by kind of business: [background, letters, typeface]
+  [/cafe|coffee/, [['#3f2a1f', '#ffe9c4', SERIF], ['#efe2c8', '#4a2f22', SLAB]]], [/ice_cream|confection/, [['#ffd9e6', '#b3264f', HAND], ['#d8f3ef', '#c2365c', FAT]]], [/bakery/, [['#f6e3b8', '#7a3b12', HAND]]], [/pub|bar|brewery|alcohol|beverages/, [['#1f3b2b', '#f1d28a', SLAB], ['#2a2022', '#f0c25a', SERIF]]],
+  [/restaurant|fast_food|caterer|butcher|deli/, [['#a3232b', '#fff3d6', SLAB], ['#1d4a45', '#ffe2a0', SERIF], ['#f2b632', '#5a1a12', FAT], ['#fff6e2', '#a3232b', SERIF], ['#243b63', '#ffd98a', SLAB]]], [/bank|insurance|financial|estate|optician|dentist/, [['#1d3a66', '#ffffff', SERIF], ['#ffffff', '#1d4a6b', FONT], ['#24564a', '#ffffff', SERIF]]],
+  [/hairdresser|beauty|florist|jewelry|clothes|gift|craft/, [['#f7ecef', '#8a2f57', HAND], ['#4f2f52', '#ffe6f2', SERIF], ['#e4efe6', '#2f5a45', HAND], ['#23262b', '#f2d6a2', SERIF]]], [/./, [['#24507a', '#ffffff', FONT], ['#f3efe4', '#23323c', SLAB], ['#5a2d2d', '#ffe9c4', SERIF], ['#2f5a3f', '#fff6d8', FONT], ['#20262b', '#ffcf4a', FAT]]],
+];
+const HOUSE = { "McDonald's": ['#b5202a', '#ffd23a'], 'Taco Bell': ['#5a2a82', '#ffffff'], "Dunkin'": ['#ffffff', '#e2651a'], Subway: ['#0f6b3c', '#ffd83a'], '7-Eleven': ['#ffffff', '#0f7a4a'], Walgreens: ['#ffffff', '#c8202b'], 'Jewel-Osco': ['#c8202b', '#ffffff'], Chase: ['#ffffff', '#1a5fa8'], 'U.S. Bank': ['#1d2f6b', '#ffffff'], 'Ace Hardware': ['#c8202b', '#ffffff'], "Portillo's": ['#1f2430', '#ffcf4a'], "O'Reilly Auto Parts": ['#0f6b3c', '#ffffff'] };   // colours people would expect, still in our own lettering
+export function signLook(name, cat = '') { const h = hash(name), L = LOOK.find(l => l[0].test(cat))[1], [bg, fg, font] = L[h % L.length], c = HOUSE[name]; return c ? { bg: c[0], fg: c[1], font: h % 2 ? FAT : FONT } : { bg, fg, font }; }
 
 // flat text boards: every distinct sign is drawn once into a shared picture, so they all cost one draw
-export function signBoards(list, root) {
-  if (!list.length) return; const U = new Map(), size = 2048; let x = 0, y = 0;
-  for (const s of list) { const k = [s.t, s.bg, s.fg, (s.w / s.h).toFixed(1)].join('|'); s.k = k; if (U.has(k)) continue; const h = 84, w = Math.min(1000, Math.max(84, Math.round(h * s.w / s.h))); if (x + w > size) { x = 0; y += h + 4; } U.set(k, { x, y, w, h, s }); x += w + 4; }
-  if (y + 88 > size) console.warn('too many different signs for one picture', U.size); const tall = Math.min(size, 2 ** Math.ceil(Math.log2(y + 88))), tex = canvasTex(size, tall, c => { for (const { x, y, w, h, s } of U.values()) { c.fillStyle = s.bg || '#ffffff'; c.fillRect(x, y, w, h); c.strokeStyle = s.fg || '#222222'; c.lineWidth = 3; c.strokeRect(x + 5, y + 5, w - 10, h - 10); c.fillStyle = s.fg || '#222222'; c.textAlign = 'center'; c.textBaseline = 'middle'; let f = 54; do { c.font = `800 ${f}px ${FONT}`; f -= 2; } while (c.measureText(s.t).width > w - 26 && f > 12); c.fillText(s.t, x + w / 2, y + h / 2 + 4); } });
-  signBoards.last = { signs: U.size, tall }; const p = [], uv = [], ix = []; for (const s of list) { const u = U.get(s.k), c = Math.cos(s.a), n = Math.sin(s.a), b = p.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(s.x + i * s.w / 2 * c, s.y + j * s.h / 2, s.z - i * s.w / 2 * n); uv.push((u.x + (i + 1) / 2 * u.w) / size, 1 - (u.y + (1 - j) / 2 * u.h) / tall); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
+export function signBoards(list, root, lo) {
+  if (!list.length) return; const U = new Map(), size = 2048, h = lo ? 64 : 100; let x = 0, y = 0;
+  for (const s of list) { const k = [s.t, s.bg, s.fg, (s.w / s.h).toFixed(1)].join('|'); s.k = k; if (U.has(k)) continue; const w = Math.round(Math.min(h * 5.2, Math.max(h, h * s.w / s.h))); if (x + w > size) { x = 0; y += h + 4; } U.set(k, { x, y, w, s }); x += w + 4; }
+  const tall = 2 ** Math.ceil(Math.log2(y + h + 4)); if (tall > 4096) console.warn('too many different signs for one picture', U.size);
+  const tex = canvasTex(size, tall, c => { for (const { x, y, w, s } of U.values()) { const W = 100 * s.w / s.h, fg = s.fg || '#222222', bg = s.bg || '#ffffff', font = s.font || FONT, size = f => `${font === SERIF || font === SLAB ? 700 : 800} ${f}px ${font}`; c.save(); c.translate(x, y); c.scale(w / W, h / 100); c.fillStyle = bg; c.fillRect(0, 0, W, 100); const g = c.createLinearGradient(0, 0, 0, 100); g.addColorStop(0, 'rgba(255,255,255,.16)'); g.addColorStop(.5, 'rgba(255,255,255,0)'); g.addColorStop(1, 'rgba(0,0,0,.16)'); c.fillStyle = g; c.fillRect(0, 0, W, 100); c.strokeStyle = fg; c.lineWidth = 3; c.strokeRect(6, 6, W - 12, 88);
+    c.fillStyle = fg; c.textAlign = 'center'; c.textBaseline = 'middle'; const fit = (L, top) => { let f = top; do { c.font = size(f); f -= 2; } while (Math.max(...L.map(l => c.measureText(l).width)) > W - 30 && f > 10); return f + 2; }, words = s.t.split(' '); let L = [s.t], f = fit(L, 62);
+    if (words.length > 1 && f < 44) { let best = null; for (let i = 1; i < words.length; i++) { const q = [words.slice(0, i).join(' '), words.slice(i).join(' ')], g = fit(q, 38); if (!best || g > best[1]) best = [q, g]; } if (best[1] * 1.2 > f) [L, f] = best; } c.font = size(f); L.forEach((l, i) => c.fillText(l, W / 2, 53 + (i - (L.length - 1) / 2) * f * 1.08)); c.restore(); } });
+  signBoards.last = { signs: U.size, tall }; const p = [], uv = [], ix = []; for (const s of list) { const u = U.get(s.k), c = Math.cos(s.a), n = Math.sin(s.a), b = p.length / 3; for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { p.push(s.x + i * s.w / 2 * c, s.y + j * s.h / 2, s.z - i * s.w / 2 * n); uv.push((u.x + (i + 1) / 2 * u.w) / size, 1 - (u.y + (1 - j) / 2 * h) / tall); } ix.push(b, b + 1, b + 2, b, b + 2, b + 3); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setIndex(ix); root.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: tex })));
 }
 
+// ---- everyday buildings ----
+const UNIT = new THREE.BoxGeometry(1, 1, 1), GLASS = '#8fb4c4', deep = (c, k) => new THREE.Color(c).multiplyScalar(k);
+/** One building. o: { x, y, z, a, w, d, kind, lv, name, cat }; signs collects its lettering. kind 0 home, 1 shops, 2 flats, 3 works, 5 a business on its own lot. */
+function building(b, o, signs, rng, lo) {
+  const { x, y, z, a, w, d, kind, lv, name, cat } = o, C = Math.cos(a), S = Math.sin(a), P = (dx, dy, dz) => V(x + dx * C + dz * S, y + dy, z - dx * S + dz * C), pick = q => q[Math.floor(rng() * q.length)], F = d / 2;
+  const B = (sw, sh, sd, dx, dy, dz, color, mt = 0) => b.add(UNIT, { at: P(dx, dy, dz), rot: [0, a, 0], scale: V(sw, sh, sd), color, mt });
+  // walls get darker towards the ground, the way real ones do
+  const walls = (h, color, mt) => { const lo = deep(color, .74), hi = new THREE.Color(color); b.add(UNIT, { at: P(0, h / 2 - .75, 0), rot: [0, a, 0], scale: V(w, h + 1.5, d), color: v => (v.y > y ? hi : lo), mt }); B(w + .1, .5, d + .1, 0, .1, 0, '#8d8a83'); };
+  const board = (t, look, sw, sh, dx, dy, dz) => { const q = P(dx, dy, dz); signs.push({ t, ...look, w: sw, h: sh, x: q.x, y: q.y, z: q.z, a }); };
+  // a sign standing out from the wall, lettered on both faces: the one you can read while driving past
+  const blade = (t, look, sw, sh, dx, dy) => { B(.1, .1, sw + .5, dx, dy + sh / 2 + .12, F + (sw + .5) / 2, '#2b2f33'); B(.16, sh + .14, sw + .14, dx, dy, F + .45 + sw / 2, look.fg); for (const s of [-1, 1]) { const q = P(dx + s * .1, dy, F + .45 + sw / 2); signs.push({ t, ...look, w: sw, h: sh, x: q.x, y: q.y, z: q.z, a: a + s * Math.PI / 2 }); } };
+  const win = (dx, dy, ww, hh, f, o = {}) => { B(ww + .26, hh + .26, .1, dx, dy, F + .03, f); B(ww, hh, .1, dx, dy, F + .06, GLASS, MT.glass); if (!lo) B(ww, .07, .07, dx, dy + .04, F + .11, f); if (o.cross && !lo) B(.07, hh, .07, dx, dy, F + .11, f); B(ww + .44, .14, .26, dx, dy - hh / 2 - .16, F + .1, o.sill || f); if (o.head) B(ww + .5, .26, .2, dx, dy + hh / 2 + .22, F + .07, o.head); if (o.shut) for (const s of [-1, 1]) B(ww * .38, hh + .1, .08, dx + s * (ww * .5 + ww * .19 + .14), dy, F + .05, o.shut); };
+  const side = (dy, hh, ww, f) => { for (const s of [-1, 1]) for (const u of d > 9 ? [-.25, .22] : [0]) { B(.1, hh + .24, ww + .24, s * (w / 2 + .02), dy, d * u, f); B(.1, hh, ww, s * (w / 2 + .05), dy, d * u, GLASS, MT.glass); } };
+  const awning = (cx, g, y0, c1, c2, out = 1.7) => { const n = Math.max(4, Math.round(g / .7)); for (let k = 0; k < n; k++) { const c = k % 2 ? c2 : c1, X = cx - g / 2 + g / n * (k + .5); b.add(UNIT, { at: P(X, y0, F + out / 2), rot: [.42, a, 0], order: 'YXZ', scale: V(g / n, .08, out * 1.1), color: c }); B(g / n, .3, .06, X, y0 - out * .22 - .16, F + out + .01, c); } };
+  const roofGear = h => { if (lo) return; B(1.7, 1, 1.5, w * .2, h + .6, -d * .2, '#a7acae'); B(.5, 1.3, .5, -w * .28, h + .8, -d * .28, '#8b9094'); };
+
+  if (kind === 0) {
+    const h = lv > 1 ? 5.4 : 3, body = pick(SIDING), brick = rng() < .24, col = brick ? pick(BRICK) : body, rc = pick(ROOF), rh = Math.min(2.9, d * .36), trim = '#f6f3ea', shut = pick(['#2f4a5f', '#3d5a3d', '#6b2f2a', '#3a3f45', '']); walls(h, col, brick ? MT.brick : MT.siding);
+    const gable = new THREE.Shape([new THREE.Vector2(-d / 2, 0), new THREE.Vector2(d / 2, 0), new THREE.Vector2(0, rh * .96)]); b.add(new THREE.ExtrudeGeometry(gable, { depth: w - .02, bevelEnabled: false }).translate(0, 0, -w / 2 + .01).rotateY(Math.PI / 2), { at: P(0, h, 0), rot: [0, a, 0], color: body, mt: MT.siding });
+    const sl = Math.hypot(d / 2 + .5, rh), an = Math.atan2(rh, d / 2 + .02); for (const s of [-1, 1]) { b.add(UNIT, { at: P(0, h + rh / 2 + .02, s * (d / 4 + .16)), rot: [s * an, a, 0], order: 'YXZ', scale: V(w + .9, .16, sl), color: rc, mt: MT.roof }); B(w + .92, .22, .1, 0, h - .16, s * (d / 2 + .52), trim); }
+    B(.8, 1.9, .8, w * .3, h + rh * .8, -d * .14, '#a8624c', MT.brick); B(.95, .16, .95, w * .3, h + rh * .8 + .98, -d * .14, '#8f8a80');
+    const gar = w > 8.2, dx = gar ? -w * .1 : 0; if (gar) { B(3, 2.5, .12, w * .29, 1.25, F + .04, trim); B(2.7, 2.2, .12, w * .29, 1.1, F + .07, '#e9e5da', MT.siding); for (const q of [-.95, -.32, .32, .95]) B(.46, .3, .1, w * .29 + q, 1.85, F + .1, GLASS, MT.glass); B(3, .1, 4, w * .29, .02, F + 2, '#c4beb2'); }
+    B(1.2, 2.25, .12, dx, 1.12, F + .04, trim); B(.98, 2.05, .12, dx, 1.05, F + .07, pick(['#8a2f2a', '#2f4a6a', '#3d5a3d', '#5a3a26', '#c98a2a'])); B(2.6, .26, 1.9, dx, .1, F + .95, '#b9b2a4'); B(2.9, .16, 2.1, dx, 2.65, F + 1, trim); b.add(UNIT, { at: P(dx, 2.95, F + 1), rot: [.24, a, 0], order: 'YXZ', scale: V(3.1, .12, 2.3), color: rc, mt: MT.roof }); for (const s of [-1.2, 1.2]) B(.16, 2.5, .16, dx + s, 1.4, F + 1.8, trim);
+    const L = [[-w * .34, 1.65]]; if (!gar) L.push([w * .34, 1.65]); if (lv > 1) L.push([-w * .34, 4.25], [dx, 4.25], [w * .3, 4.25]); for (const [q, r] of L) win(q, r, 1.3, 1.3, trim, { cross: 1, shut: Math.abs(q) > 1.6 && w > 7 ? shut : '' }); side(1.7, 1.2, 1.1, trim); if (lv > 1) side(4.25, 1.2, 1.1, trim);
+    if (!lo) for (const s of [-w * .42, -w * .24, w * .1]) { if (Math.abs(s - dx) < 1.7 || (gar && s > w * .1)) continue; const g = pick(['#3f7d36', '#5a9440', '#2f6b35']); b.add(BUSH, { at: P(s, .45, F + .7), rot: [0, s, 0], scale: V(.75, .6, .6), color: v => deep(g, .7 + (v.y - y) * .5) }); }
+  } else if (kind === 1) {
+    const fl = Math.min(3, Math.max(1, lv)), h = 1.2 + 3.7 * fl, k = name ? hash(name) : Math.floor(rng() * 1e6), painted = k % 5 > 2, col = pick2(painted ? PAINTED : BRICK, k >> 3), trim = pick2(['#efe7d6', '#40464c', '#dcc9a4', '#f6f3ea', '#5a4636'], k >> 6), wood = k % 7 === 1; walls(h, col, wood ? MT.siding : MT.brick); side(3.7 * Math.max(1, fl - 1) + 2, 1.7, 1.1, trim);
+    // cornice: stepped mouldings on brackets, or a tall false front
+    B(w + .2, .3, .5, 0, h - .1, F + .05, trim); B(w + .36, .22, .74, 0, h + .16, F + .05, trim); B(w + .1, .3, d + .1, 0, h + .02, 0, deep(col, .85)); if (!lo) for (let q = -w / 2 + .4; q < w / 2; q += .95) B(.18, .42, .34, q, h - .42, F + .12, trim); if (k % 3 === 0) { B(w * .42, .9, .5, 0, h + .7, F - .1, col, wood ? MT.siding : MT.brick); B(w * .42 + .24, .2, .7, 0, h + 1.2, F - .1, trim); } roofGear(h);
+    const n = name ? 1 : Math.max(1, Math.round(w / 8)), sw = w / n; for (let i = 0; i < n; i++) { const cx = -w / 2 + sw * (i + .5), g = sw - 1, aw = pick2(['#a3232b', '#1f5f3f', '#24507a', '#c77a1f', '#5a2d62', '#2b2f33'], k + i * 3), q = (k + i) % 3, door = (q - 1) * g * .33;
+      for (const s of [-1, 1]) B(.42, 3.3, .3, cx + s * (sw / 2 - .21), 1.65, F + .1, trim); B(g, .5, .16, cx, .25, F + .08, deep(aw, .8)); B(g, 2.2, .1, cx, 1.6, F + .05, GLASS, MT.glass); for (let e = 1; e < Math.round(g / 1.9); e++) B(.1, 2.3, .16, cx - g / 2 + g / Math.round(g / 1.9) * e, 1.6, F + .08, trim); B(1.35, 2.72, .2, cx + door, 1.36, F + .08, trim); B(1.02, 2.4, .2, cx + door, 1.24, F + .13, deep(aw, .9)); B(.72, 1.5, .2, cx + door, 1.5, F + .16, GLASS, MT.glass); B(g, .14, .2, cx, 2.76, F + .08, trim);
+      if ((k + i) % 4) awning(cx, g, 3.12, aw, k % 2 ? '#fbf5e6' : deep(aw, .82)); const look = name && signLook(name, cat); B(sw - .5, 1.25, .16, cx, 3.95, F + .07, look ? look.fg : trim); if (look) { board(name, look, sw - .72, 1.1, cx, 3.95, F + .17); if (!lo) for (const e of [-.32, 0, .32]) { B(.05, .05, .6, cx + sw * e, 4.85, F + .32, '#2b2f33'); B(.3, .16, .3, cx + sw * e, 4.78, F + .62, '#2b2f33'); } } else B(sw - .8, .95, .1, cx, 3.95, F + .13, deep(aw, .95));
+      for (let f = 1; f < fl; f++) for (const e of sw > 6.4 ? [-.31, 0, .31] : [-.24, .24]) win(cx + sw * e, 3.7 * f + 2.7, 1.15, 1.9, trim, { head: pick2(['#e4dccb', trim, deep(col, .7)], k >> 2) }); }
+    if (name) blade(name, signLook(name, cat), 2.5, 1.2, w * (k % 2 ? .43 : -.43), fl > 1 ? 5.7 : 5.1);
+  } else if (kind === 2) {
+    const fl = Math.min(5, Math.max(2, lv)), h = fl * 3.1, col = pick(BRICK), tr = '#eeeade'; walls(h, col, MT.brick); B(w + .3, .5, d + .3, 0, h + .1, 0, tr); roofGear(h); const n = Math.max(2, Math.floor(w / 4)); for (let f = 0; f < fl; f++) { if (f) B(w + .06, .14, .1, 0, f * 3.1 + .1, F + .02, tr); for (let i = 0; i < n; i++) { const cx = -w / 2 + w / n * (i + .5), cy = 1.75 + f * 3.1; win(cx, cy, 1.55, 1.45, tr, { cross: 1 }); if (i % 2 && f) { B(2.5, .16, 1.2, cx, cy - 1, F + .6, '#d8d2c4'); B(2.5, .07, .07, cx, cy - .1, F + 1.16, '#4e5a60'); if (!lo) for (let r = -5; r <= 5; r++) B(.05, .84, .05, cx + r * .24, cy - .5, F + 1.16, '#4e5a60'); } } side(1.75 + f * 3.1, 1.4, 1.3, tr); }
+  } else if (kind === 5) {
+    const big = w > 19, h = big ? 6.6 : 4.8, look = signLook(name, cat), k = hash(name), dark = [look.bg, look.fg].sort((p, q) => { const A = new THREE.Color(p), Z = new THREE.Color(q); return A.r + A.g + A.b - Z.r - Z.g - Z.b; })[0]; walls(h, k % 2 ? pick2(PAINTED, k) : pick2(BRICK, k), MT.brick); B(w + .3, 1, d + .3, 0, h - .1, 0, dark); B(w + .44, .2, d + .44, 0, h + .48, 0, '#f4f1e8'); roofGear(h);
+    B(w * .8, 2.7, .1, 0, 1.75, F + .05, GLASS, MT.glass); for (let e = 0; e <= Math.round(w / 2.4); e++) B(.12, 2.8, .16, -w * .4 + w * .8 / Math.round(w / 2.4) * e, 1.75, F + .08, '#e9e5da'); B(w * .82, .2, .2, 0, 3.15, F + .08, '#e9e5da'); B(w * .24, h + 1.5, .8, 0, (h + 1.5) / 2, F + .2, dark); B(2.2, 2.5, .1, 0, 1.25, F + .64, GLASS, MT.glass); B(w * .3, .24, 2, 0, 2.85, F + 1.2, look.fg); board(name, look, Math.min(big ? 12 : 8.5, w * .7), big ? 2 : 1.6, 0, h - (big ? .2 : 0), F + .72); B(Math.min(big ? 12 : 8.5, w * .7) + .2, big ? 2.2 : 1.8, .2, 0, h - (big ? .2 : 0), F + .58, look.fg); side(2, 1.5, 1.6, '#e9e5da');
+    // the tall sign by the road
+    const X = -w / 2 + .9, Z = F + .5; for (const s of [-.55, .55]) B(.2, 7.6, .2, X, 3.7, Z + s, '#5d666c'); B(.36, 2, 4.2, X, 8.2, Z, look.fg); for (const s of [-1, 1]) { const q = P(X + s * .2, 8.2, Z); signs.push({ t: name, ...look, w: 4, h: 1.8, x: q.x, y: q.y, z: q.z, a: a + s * Math.PI / 2 }); }
+  } else {
+    const h = 6.4, col = pick(['#c9cdca', '#b8c6cc', '#d6cdbb', '#a9b8b0']), top = pick(['#3b6a8a', '#7a4a3a', '#47705a']); walls(h, col, MT.metal); B(w + .06, 1.3, d + .06, 0, .55, 0, '#a7826c', MT.brick); B(w + .2, .6, d + .2, 0, h, 0, top); roofGear(h); const n = Math.max(1, Math.floor(w / 5)); for (let i = 0; i < n; i++) { const cx = -w / 2 + w / n * (i + .5); if (i % 3 === 1) { B(1.1, 2.1, .1, cx, 1.05, F + .06, '#4d565c'); B(2.8, 1.1, .1, cx, 4.4, F + .04, GLASS, MT.glass); B(2.4, .14, 1.4, cx, 2.6, F + .7, top); } else { B(3.4, 3.7, .1, cx, 1.8, F + .05, '#5b6468'); B(3, 3.4, .12, cx, 1.65, F + .08, '#eceae2', MT.siding); } }
+  }
+}
+const BUSH = new THREE.IcosahedronGeometry(1, 1);
+
 export function buildTown({ T, root, add, M, VC, H, rng, hb, spots, at, face, chunked, ribbon, C, lo, dist }) {
-  const signs = [], th = T.theme || {}, W = T.wall, pick = a => a[Math.floor(rng() * a.length)], ticks = [];
+  const signs = [], th = T.theme || {}, W = T.wall, ticks = [];
   const local = (x, y, z, a) => (dx, dy, dz) => V(x + dx * Math.cos(a) + dz * Math.sin(a), y + dy, z - dx * Math.sin(a) + dz * Math.cos(a));
   // ---- landmarks ----
   for (const [k, t, lx, lz, la, c1, c2] of T.lm) {
@@ -27,31 +86,9 @@ export function buildTown({ T, root, add, M, VC, H, rng, hb, spots, at, face, ch
     const m = new THREE.Mesh(L.b.geometry(), VC); m.position.set(x, y + .02, z); m.rotation.y = a; root.add(m); spots.push([x, z, Math.hypot(L.w, L.d) / 2 + 2]);
     const P = local(x, y + .02, z, a); for (const s of L.signs || []) if (s.t) { const q = P(s.x, s.y, s.z); signs.push({ t: s.t, bg: s.bg, fg: s.fg, w: s.w, h: s.h, x: q.x, y: q.y, z: q.z, a }); }
   }
-  // ---- everyday buildings, at their real spots ----
-  let shop = Math.floor(rng() * SHOPS.length);
-  const list = lo ? T.bld.slice(0, 130) : T.bld;
-  for (const [bx, bz, bw, bd, ba, kind, lv] of list) {
-    const x = bx / 10, z = bz / 10, w = bw / 10, d = bd / 10, a = ba / 100, r = [0, a, 0], b = hb(x, z), y = H(x, z), P = local(x, y, z, a), B = (sw, sh, sd, dx, dy, dz, color) => b.add(box(sw, sh, sd), { at: P(dx, dy, dz), rot: r, color }); spots.push([x, z, Math.hypot(w, d) / 2 + 1.5]);
-    if (kind === 0) {
-      const h = lv > 1 ? 5.2 : 2.9, col = pick(rng() < .3 ? BRICK : SIDING), rc = pick(ROOF), rh = Math.min(2.6, d * .3); B(w, h + 1.6, d, 0, h / 2 - .8, 0, col);
-      const sh = new THREE.Shape([new THREE.Vector2(-d / 2 - .45, 0), new THREE.Vector2(d / 2 + .45, 0), new THREE.Vector2(0, rh)]); b.add(new THREE.ExtrudeGeometry(sh, { depth: w + .8, bevelEnabled: false }).translate(0, 0, -(w + .8) / 2).rotateY(Math.PI / 2), { at: P(0, h, 0), rot: r, color: rc });
-      const gar = w > 8.5; if (gar) { B(2.7, 2.2, .12, w * .27, 1.1, d / 2 + .04, '#f1eee6'); for (const q of [.55, 1.1, 1.65]) B(2.5, .06, .06, w * .27, q, d / 2 + .12, '#cfcabd'); }
-      B(1, 2, .12, -w * .08, 1, d / 2 + .04, pick(['#8a2f2a', '#2f4a6a', '#3d5a3d', '#5a3a26'])); const wins = [[-w * .33, 1.5]]; if (!gar) wins.push([w * .27, 1.5]); if (lv > 1) wins.push([-w * .33, 4], [0, 4], [w * .33, 4]);
-      for (const [dx, dy] of wins) { B(1.35, 1.25, .08, dx, dy, d / 2 + .03, '#ffffff'); B(1.1, 1, .1, dx, dy, d / 2 + .06, '#8ec3da'); } B(2.2, .22, 1.5, -w * .08, .05, d / 2 + .75, '#b9b2a4');
-    } else if (kind === 1) {
-      const fl = Math.min(3, Math.max(1, lv)), h = 1 + 3.5 * fl, col = pick(BRICK), trim = pick(['#efe7d6', '#3a3f45', '#d8c39a']); B(w, h + 1.6, d, 0, h / 2 - .8, 0, col); B(w + .3, .35, d + .3, 0, h + .1, 0, trim); B(w + .16, .18, .2, 0, 3.35, d / 2, trim);
-      const n = Math.max(1, Math.round(w / 7)), sw = w / n; for (let i = 0; i < n; i++) { const cx = -w / 2 + sw * (i + .5), g = sw - 1.1, aw = pick(['#b3263a', '#1f5f3f', '#24507a', '#c77a1f', '#5a2d62']); B(g, 2.35, .1, cx, 1.45, d / 2 + .04, trim); B(g * .6, 2, .1, cx - g * .16, 1.4, d / 2 + .09, '#7fb6cc'); B(g * .22, 2.1, .1, cx + g * .32, 1.2, d / 2 + .09, '#41606e');
-        const str = Math.max(3, Math.round(g / .9)); for (let k = 0; k < str; k++) b.add(box(g / str, .1, 1.5), { at: P(cx - g / 2 + g / str * (k + .5), 2.95, d / 2 + .72), rot: [.42, a, 0], order: 'YXZ', color: k % 2 ? '#fbf5e6' : aw });
-        const s = SHOPS[shop++ % SHOPS.length], sl = g >= 5.4 ? 5.4 : g >= 4.2 ? 4.2 : Math.min(g, 3.2), q = P(cx, 3.95, d / 2 + .14); B(sl + .16, .9, .12, cx, 3.95, d / 2 + .05, trim); signs.push({ t: s[0], bg: s[1], fg: s[2], w: sl, h: .78, x: q.x, y: q.y, z: q.z, a });
-        for (let f = 1; f < fl; f++) for (const e of sw > 5 ? [-.27, .27] : [0]) { B(1.3, 1.9, .08, cx + sw * e, 1.8 + 3.5 * f + .5, d / 2 + .03, trim); B(1, 1.6, .1, cx + sw * e, 1.8 + 3.5 * f + .5, d / 2 + .06, '#6f93a5'); } }
-      B(1.6, 1, 1.4, w * .2, h + .7, -d * .2, '#a7acae');
-    } else if (kind === 2) {
-      const fl = Math.min(5, Math.max(2, lv)), h = fl * 3; B(w, h + 1.6, d, 0, h / 2 - .8, 0, pick(BRICK)); B(w + .3, .4, d + .3, 0, h + .1, 0, '#e4dccb'); const n = Math.max(2, Math.floor(w / 4)); for (let f = 0; f < fl; f++) for (let i = 0; i < n; i++) { const cx = -w / 2 + w / n * (i + .5); B(1.7, 1.5, .1, cx, 1.7 + f * 3, d / 2 + .03, '#eef0ee'); B(1.45, 1.25, .1, cx, 1.7 + f * 3, d / 2 + .07, '#83abc0'); if (i % 2 && f) { B(2.4, .14, 1.1, cx, .8 + f * 3, d / 2 + .55, '#d8d2c4'); B(2.4, .7, .07, cx, 1.2 + f * 3, d / 2 + 1.08, '#5e6a70'); } }
-    } else {
-      const h = 6.2; B(w, h + 1.6, d, 0, h / 2 - .8, 0, pick(['#c9cdca', '#b8c2c6', '#d6cdbb', '#a9b4ad'])); B(w + .2, .5, d + .2, 0, h, 0, pick(['#3b6a8a', '#7a4a3a', '#47705a'])); const n = Math.max(1, Math.floor(w / 5)); for (let i = 0; i < n; i++) { const cx = -w / 2 + w / n * (i + .5); if (i % 3 === 1) { B(1.1, 2.1, .1, cx, 1.05, d / 2 + .04, '#4d565c'); B(2.6, .9, .1, cx, 4.3, d / 2 + .04, '#7fa6b8'); } else B(3, 3.2, .1, cx, 1.6, d / 2 + .04, '#eceae2'); } B(2.4, 1.1, 2, w * .22, h + .7, 0, '#9da3a5');
-    }
-  }
-  signBoards(signs, root);
+  // ---- everyday buildings and the real businesses, at their spots ----
+  let homes = 0; for (const [bx, bz, bw, bd, ba, kind, lv, name, cat] of T.bld) { if (!name && lo && ++homes > 130) continue; const x = bx / 10, z = bz / 10, w = bw / 10, d = bd / 10; spots.push([x, z, Math.hypot(w, d) / 2 + 1.5]); building(hb(x, z), { x, y: H(x, z), z, a: ba / 100, w, d, kind, lv, name, cat }, signs, rng, lo); }
+  signBoards(signs, root, lo);
   // ---- street lamps with town banners ----
   const solid = i => !T.gap[i % T.n] && !T.bridge[i % T.n];
   { const b = new Builder(); b.add(new THREE.CylinderGeometry(.09, .14, 6, 8), { at: V(0, 3, 0), color: '#2e3438' }); b.add(new THREE.CylinderGeometry(.24, .28, .5, 8), { at: V(0, .25, 0), color: '#2e3438' }); b.add(box(.09, .09, 1.6), { at: V(0, 5.95, .75), color: '#2e3438' }); b.add(box(.34, .16, .7), { at: V(0, 5.88, 1.5), color: '#fff0b8' });

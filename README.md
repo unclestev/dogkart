@@ -22,6 +22,7 @@ No build step. Serve the folder (`python -m http.server 8020`) and open it. Test
 | `js/hazards.js`, `js/hazview.js` | Hazards: the rules (part of the race), and how they look |
 | `js/track.js`, `js/tracks/` | Course data and geometry helpers (generated files) |
 | `js/view.js`, `js/world.js`, `js/shade.js`, `js/racer.js` | Drawing: race, scenery, surface detail, dogs and karts |
+| `js/places/`, `js/town.js`, `js/street.js` | Real businesses along the roads (`tools/build-places.mjs`), their buildings and signs, and street life: looks only |
 | `js/karts.js`, `models/`, `music/` | The garage, the 3D files, the songs. Credits: `models/CREDITS.md` |
 | `js/input.js`, `js/audio.js`, `js/main.js` | Controls, sound, menus and race display |
 | `tools/routes.mjs`, `tools/extras.mjs` | Which real roads each course follows; its jumps, boosts and items |

@@ -5,12 +5,12 @@ import { Builder, ball, cap } from './dogmodel.js';
 import { makeRacer, skyLight, PAINT } from './racer.js';
 import { buildWorld, canvasTex } from './world.js';
 import { hazardView } from './hazview.js'; import { sandH } from './hazards.js';
-import { KARTS } from './karts.js';
+import { KARTS } from './karts.js'; import { grade } from './shade.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), lerp = (a, b, t) => a + (b - a) * t, lerpA = (a, b, t) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * t, clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 const VCM = PAINT;
 /** Which kart a computer dog drives (looks only). */
 export const kartOf = dog => (dog * 5 + 2) % KARTS.length;
-const tone = R => { R.toneMapping = THREE.NeutralToneMapping; R.toneMappingExposure = 1.04; };
+const tone = grade;
 
 // the parasail that opens over the river jump
 let sailG = null; const sail = () => { if (!sailG) { const b = new Builder(), cs = ['#ff7a59', '#ffc81f', '#3fb7d9']; for (let k = -4; k <= 4; k++) { const a = k * .25; b.add(new THREE.BoxGeometry(.56, .16, 1.5), { at: V(Math.sin(a) * 2.2, 1.35 + Math.cos(a) * 2, -.2), rot: [-.12, 0, -a], color: cs[(k + 6) % 3] }); } for (const s of [-1, 1]) for (const [x, y] of [[1.75, 2.55], [.8, 3.2]]) { const dx = s * x - s * .4, dy = y - .7, l = Math.hypot(dx, dy); b.add(new THREE.CylinderGeometry(.018, .018, l, 4), { at: V(s * .4 + dx / 2, .7 + dy / 2, -.2), rot: [0, 0, -Math.atan2(dx, dy)], color: '#ffffff' }); } sailG = b.geometry(); } return new THREE.Mesh(sailG, VCM); };

@@ -2,7 +2,9 @@
 import * as THREE from '../vendor/three/three.module.min.js';
 import { unpack } from './meshfile.js'; import { DOGS } from './dogs.js'; import { KARTS } from './karts.js'; import { Builder, ball } from './dogmodel.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z), files = {}, dogs = {}, karts = {}, tex = {};
-const get = async f => { const r = await fetch(new URL('../models/' + f, import.meta.url)); if (!r.ok) throw new Error('missing model ' + f); return unpack(await r.arrayBuffer()); };
+const pull = async f => { const r = await fetch(new URL('../models/' + f, import.meta.url)); if (!r.ok) throw new Error('missing model ' + f); return r.arrayBuffer(); }, wait = ms => new Promise(r => setTimeout(r, ms));
+/** One dropped download on a weak signal must not leave the player on the loading screen: three tries. */
+const get = async f => unpack(await pull(f).catch(() => wait(500).then(() => pull(f))).catch(() => wait(1500).then(() => pull(f))));
 export const loadFile = f => (files[f] ||= get(f).catch(e => { delete files[f]; throw e; }));
 export const loadDogs = (list = DOGS) => Promise.all(list.map(async D => { dogs[D.id] ||= await loadFile(`dogs/${D.id}.bin`); }));
 export async function loadKarts(list = KARTS) { await Promise.all(list.map(async K => { const f = await loadFile(`karts/${K.id}.bin`); if (f.tex) await Promise.all([['color', 1], ['normal'], ['rough']].map(async ([n, s]) => { tex[f.tex + n] ||= await new THREE.TextureLoader().loadAsync(new URL(`../models/karts/${f.tex}-${n}.webp`, import.meta.url).href).then(t => { t.flipY = false; t.anisotropy = 4; if (s) t.colorSpace = THREE.SRGBColorSpace; return t; }); })); karts[K.id] = f; })); }
@@ -48,6 +50,8 @@ export function makeDog(D) {
   const lids = new THREE.Group(); { let L = cache.get('lid' + D.id); if (!L) { const b = new Builder(), q = F.head; let r = 0, h = 0, l = 0, n = 0; for (let i = 0; i < q.n; i++) if (Math.hypot(Math.abs(q.pos[i * 3]) - e[0], q.pos[i * 3 + 1] - e[1] - .06, q.pos[i * 3 + 2] - e[2]) < .05) { r += q.col[i * 4] ** 2; h += q.col[i * 4 + 1] ** 2; l += q.col[i * 4 + 2] ** 2; n++; } const c = new THREE.Color(r / n || .2, h / n || .2, l / n || .2); for (const s of [-1, 1]) b.add(ball(14, 10), { at: V(s * e[0], e[1], e[2] + .008), scale: V(.066, .071, .06), color: () => c }); L = b.geometry(); L.userData.keep = true; cache.set('lid' + D.id, L); } const m = new THREE.Mesh(L, CLOTH); m.userData.keep = true; lids.add(m); lids.visible = false; head.add(lids); }
   head.position.set(0, 1.02, .17); head.scale.setScalar((D.lean ? .97 : D.id === 'mastiff' ? 1.1 : 1.04) * 1.12); tail.position.set(0, .2, -.27); g.scale.setScalar(D.size); g.userData = { head, tail, paws, lids }; return g;
 }
+/** A dog that only sits there (light version, for the crowd). */
+export function stillDog(id) { const D = DOGS.find(d => d.id === id); if (!D || !dogs[id]) return null; const g = makeDog(D); g.traverse(o => { if (o.userData.lo) o.geometry = o.userData.lo; }); g.userData.lids.traverse(o => { o.visible = false; }); return g; }
 export function makeKart(D, K) {
   const f = karts[K.id] || karts.classic, F = partsOf(f), g = new THREE.Group(), mat = f.tex ? skin(f.tex) : PAINT, paint = f.tex ? null : [D.kart, D.trim], part = p => duo('kart' + (karts[K.id] ? K.id : 'classic'), F, p, mat, paint), body = part('body'), wheels = []; g.add(body);
   for (const n of ['fl', 'fr', 'bl', 'br']) { const p = new THREE.Group(), m = part(n); p.position.copy(m.position); m.position.set(0, 0, 0); p.add(m); g.add(p); wheels.push(p); }

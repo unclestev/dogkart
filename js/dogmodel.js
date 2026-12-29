@@ -4,16 +4,16 @@ const V = (x, y, z) => new THREE.Vector3(x, y, z), col = c => new THREE.Color(c)
 const sm = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const noise = (x, y, z) => Math.sin(x * 7.1 + Math.sin(y * 5.3) * 1.7) * Math.sin(y * 6.7 + z * 3.1) * Math.sin(z * 8.3 + x * 2.2);
 
-export class Builder { // merges coloured shapes into one geometry
-  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; }
+export class Builder { // merges coloured shapes into one geometry. o.mt = what it is made of (MT in shade.js), o.uv = a place in a picture, two numbers per corner
+  constructor() { this.p = []; this.n = []; this.c = []; this.i = []; this.m = []; this.u = []; }
   add(geo, o = {}) {
     const m = new THREE.Matrix4().compose(o.at || V(0, 0, 0), new THREE.Quaternion().setFromEuler(new THREE.Euler(...(o.rot || [0, 0, 0]), o.order || 'XYZ')), o.scale || V(1, 1, 1));
     const g = geo, P = g.attributes.position, N = g.attributes.normal, nm = new THREE.Matrix3().getNormalMatrix(m), b = this.p.length / 3, v = V(0, 0, 0), w = V(0, 0, 0), q = V(0, 0, 0), base = typeof o.color === 'function' ? null : col(o.color || '#fff');
-    for (let k = 0; k < P.count; k++) { q.fromBufferAttribute(P, k); v.copy(q).applyMatrix4(m); w.fromBufferAttribute(N, k).applyMatrix3(nm).normalize(); this.p.push(v.x, v.y, v.z); this.n.push(w.x, w.y, w.z); const c = base || o.color(v, q, w); this.c.push(c.r, c.g, c.b); }
+    for (let k = 0; k < P.count; k++) { q.fromBufferAttribute(P, k); v.copy(q).applyMatrix4(m); w.fromBufferAttribute(N, k).applyMatrix3(nm).normalize(); this.p.push(v.x, v.y, v.z); this.n.push(w.x, w.y, w.z); const c = base || o.color(v, q, w); this.c.push(c.r, c.g, c.b); if (o.mt) this.m[b + k] = o.mt; if (o.uv) { this.u[(b + k) * 2] = o.uv[k * 2]; this.u[(b + k) * 2 + 1] = o.uv[k * 2 + 1]; } }
     if (g.index) for (let k = 0; k < g.index.count; k++) this.i.push(b + g.index.getX(k)); else for (let k = 0; k < P.count; k++) this.i.push(b + k);
     return this;
   }
-  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); g.setIndex(this.i); return g; }
+  geometry() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.c, 3)); if (this.m.length) g.setAttribute('mt', new THREE.Float32BufferAttribute(Float32Array.from({ length: this.p.length / 3 }, (_, i) => this.m[i] || 0), 1)); if (this.u.length) g.setAttribute('uv', new THREE.Float32BufferAttribute(Float32Array.from({ length: this.p.length / 3 * 2 }, (_, i) => this.u[i] ?? .25), 2)); g.setIndex(this.i); return g; }
 }
 export const ball = (w = 22, h = 16) => new THREE.SphereGeometry(1, w, h);
 export const cap = (r, l, s = 10) => new THREE.CapsuleGeometry(r, l, 5, s);

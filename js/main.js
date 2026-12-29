@@ -6,6 +6,7 @@ import { createRace, step, copyRace, packInput, RULES, TICK, CLASSES, COUNT, ITE
 import { createView, makePictures } from './view.js';
 import { loadDogs, loadKarts } from './racer.js';
 import { loadHazards } from './hazview.js';
+import { loadScenery } from './street.js';
 import { asApp, canFull, isFull, isPhoneApple, setFull, onFull } from './full.js';
 import { HAZ } from './hazards.js';
 import { loadLogo } from './world.js';
@@ -22,7 +23,7 @@ const sel = { dog: dogIndex(pref.dog || 'mutt'), kart: kartIndex(pref.kart || 'c
 const tracks = {}; let G = null, view, pics, screen = 'title', stack = [], mode = 'demo', me = 0, acc = 0, last = 0, msgT = 0, rollT = 0, wrong = 0, endT = 0, mapBg = null, room = null, net = null, queue = [], turnNo = 0, lostT = 0, arcade = null, run = null, tape = [];
 const seedHex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${(Math.floor(s * 100) / 100).toFixed(2)}`; };
-async function track(id) { const T = tracks[id] ||= loadTrack((await import(`./tracks/${id}.js`)).default); await loadHazards(T); return T; }
+async function track(id) { const T = tracks[id] ||= loadTrack((await import(`./tracks/${id}.js`)).default); await Promise.all([loadHazards(T), loadScenery(T)]); return T; }
 
 // ---------- screens ----------
 const SCREENS = ['title', 'dogs', 'karts', 'courses', 'friends', 'lobby', 'set', 'pause', 'results'];
@@ -48,6 +49,7 @@ function buildMenus() {
 async function toggleFull() { if (!canFull()) { if (isPhoneApple()) $('home').showModal(); return; } const on = !isFull(); pref.full = on; savePref(); asked = true; await setFull(on); drawFull(); setTimeout(() => { asked = false; }, 500); }
 let asked = false;
 function drawFull() { const no = asApp() || !(canFull() || isPhoneApple()); for (const id of ['bFull', 'bFullP']) { $(id).hidden = no; $(id).textContent = isFull() ? 'Exit full screen' : 'Full screen'; } }
+$('bSong').onclick = () => { snd.unlock(); snd.nextSong(); snd.music(true); drawSong(); };
 $('bFull').onclick = $('bFullP').onclick = toggleFull; $('bHome').onclick = () => $('home').close(); drawFull();
 onFull(() => { drawFull(); if (!isFull() && !asked) pause(); });                      // Esc leaves full screen without telling the game, so pause for them
 addEventListener('keydown', e => { if (e.code === 'KeyF' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && canFull()) toggleFull(); });
@@ -65,7 +67,7 @@ function buildSettings() {
 }
 
 function credits() {
-  const L = [['Chariot kart', 'David Jávorcsík', 'https://sketchfab.com/3d-models/chariot-go-kart-9aa7755043e542dcaff209eaafe493f7', 'CC BY 4.0, changed', 'https://creativecommons.org/licenses/by/4.0/'], ['Bubble kart, trucks, tractor', 'Kenney', 'https://kenney.nl/assets/car-kit', 'CC0'], ['Racer kart', 'Keith at Fertile Soil Productions', 'https://opengameart.org/content/racing-kart', 'CC0'], ['Music', 'MintoDog', 'https://opengameart.org/users/mintodog', 'CC0'], ['Logo lettering', 'Titan One by Rodrigo Fuenzalida', 'https://fonts.google.com/specimen/Titan+One', 'OFL']];
+  const L = [['Chariot kart', 'David Jávorcsík', 'https://sketchfab.com/3d-models/chariot-go-kart-9aa7755043e542dcaff209eaafe493f7', 'CC BY 4.0, changed', 'https://creativecommons.org/licenses/by/4.0/'], ['Bubble kart, trucks, tractor', 'Kenney', 'https://kenney.nl/assets/car-kit', 'CC0'], ['Racer kart', 'Keith at Fertile Soil Productions', 'https://opengameart.org/content/racing-kart', 'CC0'], ['Music', 'Jason Shaw (Audionautix)', 'https://audionautix.com/', 'CC BY 4.0, shortened', 'https://creativecommons.org/licenses/by/4.0/'], ['Logo lettering', 'Titan One by Rodrigo Fuenzalida', 'https://fonts.google.com/specimen/Titan+One', 'OFL']];
   const u = el('ul', 'thanks'), a = (t, h) => { const q = el('a', '', t); q.href = h; q.target = '_blank'; q.rel = 'noopener'; return q; }; for (const [w, n, h, l, lh] of L) { const i = el('li', '', w), b = el('b'); b.append(a(n, h), ' (', lh ? a(l, lh) : l, ')'); i.append(b); u.append(i); } return u;
 }
 
@@ -94,10 +96,14 @@ function postPanel() {
 }
 
 function raceOn(T) {
-  mode = 'race'; acc = 0; lostT = 0; $('hLine').hidden = true; endT = 0; wrong = 0; resetGear(); snd.unlock(); snd.music(true, 1, T.id); drawMapBg(T); $('hud').hidden = false; $('hGear').hidden = !settings.manual; stack = []; show(''); document.activeElement?.blur(); shown = {}; if (low && pref.full !== false && canFull() && !isFull()) setFull(true);
+  mode = 'race'; acc = 0; lostT = 0; $('hLine').hidden = true; endT = 0; wrong = 0; resetGear(); snd.unlock(); snd.music(true, 1, T.id, true); songLine(); drawMapBg(T); $('hud').hidden = false; $('hGear').hidden = !settings.manual; stack = []; show(''); document.activeElement?.blur(); shown = {}; if (low && pref.full !== false && canFull() && !isFull()) setFull(true);
 }
-function pause() { if (mode !== 'race' || screen) return; $('pTitle').textContent = net ? 'The race goes on' : 'Paused'; $('bRestart').hidden = !!net; $('bQuit').textContent = net ? 'Leave the room' : 'Quit to menu'; $('hud').hidden = true; drawTilt(); if (!net) { mode = 'paused'; snd.engine(0, 0, 0, false); snd.music(false); } show('pause'); }
-function resume() { mode = 'race'; $('hud').hidden = false; snd.music(true, G.karts[me].lap >= G.laps - 1 ? 1.14 : 1); show(''); last = performance.now(); document.activeElement?.blur(); }
+let songT = 0;
+/** Names the song that is on, for a few seconds. */
+function songLine() { const t = snd.songTitle(), h = $('hSong'); h.hidden = !(t && settings.music); h.textContent = `♪ ${t}, Jason Shaw`; clearTimeout(songT); songT = setTimeout(() => { h.hidden = true; }, 6000); }
+function drawSong() { $('bSong').hidden = !settings.music; $('pSong').textContent = settings.music ? `♪ ${snd.songTitle()}, Jason Shaw` : ''; }
+function pause() { if (mode !== 'race' || screen) return; $('pTitle').textContent = net ? 'The race goes on' : 'Paused'; $('bRestart').hidden = !!net; $('bQuit').textContent = net ? 'Leave the room' : 'Quit to menu'; $('hud').hidden = true; drawTilt(); drawSong(); if (!net) { mode = 'paused'; snd.engine(0, 0, 0, false); snd.music(false); } show('pause'); }
+function resume() { mode = 'race'; $('hud').hidden = false; snd.music(true, G.karts[me].lap >= G.laps - 1 ? 1.06 : 1); show(''); last = performance.now(); document.activeElement?.blur(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (!net) pause(); snd.music(false); } else if (mode !== 'paused') snd.music(true); });
 function results() {
   if (screen === 'results') return; const K = G.karts[me], o = G.karts.slice().sort((a, b) => a.place - b.place); $('rTitle').textContent = G.trial ? 'Time trial' : ['', 'First place! Good dog!', 'Second place', 'Third place'][K.place] || `You finished ${K.place}th`;
@@ -167,7 +173,7 @@ function heard() { // sounds, messages and rumble for what just happened
     case 'bonk': if (near) S.bonk(); if (mine) { rumble(.6, 160); say('Roadworks!', .9); } break;
     case 'hit': if (near) { ['mud', 'hydrant', 'sprinkler', 'geese', 'swans'].includes(e.how) ? S.splat() : S.hit(); if (['van', 'garbage', 'tractor'].includes(e.how)) S.honk(); snd.bark(D.size * .8, 1, .2); } if (mine) { rumble(1, 320); if (HAZ[e.how]) say(HAZ[e.how].name + '!', 1); } if (e.by === me && !mine) say(`Got ${D.nick}!`, .9); break;
     case 'use': if (near) { if (e.item === 'bark') snd.bark(D.size, 3, .5); else if (e.item.startsWith('zoom')) S.boost(); else if (e.item === 'squeaky') S.squeak(); else S.throw(); } break;
-    case 'lap': if (mine) { S.lap(); if (e.lap === G.laps) { say('Final lap!', 1.6); snd.music(true, 1.14); } } break; case 'finish': if (mine) { S.finish(); say(G.trial ? 'Finished!' : `${e.place}${['', 'st', 'nd', 'rd'][e.place] || 'th'} place!`, 3); } break; } }
+    case 'lap': if (mine) { S.lap(); if (e.lap === G.laps) { say('Final lap!', 1.6); snd.music(true, 1.06); } } break; case 'finish': if (mine) { S.finish(); say(G.trial ? 'Finished!' : `${e.place}${['', 'st', 'nd', 'rd'][e.place] || 'th'} place!`, 3); } break; } }
 }
 
 // ---------- menus with a controller or wheel ----------
@@ -181,7 +187,7 @@ function frame(now) {
   const K = G.karts[me], done = mode === 'race' && K.done; if (done && (endT += dt) > 3.6 && (net ? net.ended : G.over || G.trial)) results(); if (net?.ended && screen !== 'results' && (endT += dt) > 3) results();
   view.shift = screen !== 'title' ? [0, 0] : innerWidth > innerHeight ? [.2, .06] : [0, .16];                  // keep the dog clear of the logo
   view.draw(net ? net.part() : acc / TICK, dt, mode === 'demo' || done ? 'orbit' : 'race'); if (screen === 'dogs' || screen === 'karts') view.showroom(sel.dog, dt, $(screen === 'dogs' ? 'turn' : 'turnK').getBoundingClientRect(), sel.kart);
-  if (mode === 'race') { if (!screen) hud(dt); snd.engine(Math.abs(K.v), G.phase === 'count' ? .4 + (input.state.gas > .3 ? .5 : 0) : K.rpm, K.boost > 0, !screen); } snd.tickMusic();
+  if (mode === 'race') { if (!screen) hud(dt); snd.engine(Math.abs(K.v), G.phase === 'count' ? .4 + (input.state.gas > .3 ? .5 : 0) : K.rpm, K.boost > 0, !screen); }
 }
 async function boot() { await Promise.all([Promise.race([document.fonts?.load('800 40px Overpass'), new Promise(r => setTimeout(r, 1800))]).catch(() => {}), loadDogs(), loadKarts(), loadLogo()]); pics = makePictures(); $('hBoneImg').src = pics.items.bone; view = createView($('c'), { low }); buildMenus(); buildRooms(); bindTouch($('touch')); await demo(); $('load').remove(); await Promise.race([openArcade(), new Promise(r => setTimeout(r, Q.get('go') ? 4000 : 0))]); if (Q.get('go')) { sel.trial = Q.get('go') === 'trial'; await start(); } else fromLink(); requestAnimationFrame(frame); }
 boot().catch(e => { console.error(e); $('loadT').textContent = 'Dog Kart could not start: ' + e.message; });

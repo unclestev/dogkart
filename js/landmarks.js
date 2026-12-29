@@ -2,9 +2,11 @@
 // origin at ground centre, front facing +z, foundations down to y = -1.5. Signs are blank boards for the caller to letter.
 import * as THREE from '../vendor/three/three.module.min.js';
 import { Builder, ball, cap } from './dogmodel.js';
+import { MT } from './shade.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), PI = Math.PI;
 const WHITE = '#f4f1e8', GLASS = '#7fc3dd', DARK = '#33373d', ROOF = '#4a4f57', BRICK = '#a9483a', STONE = '#d8cfba', CONC = '#b9b6ad', STEEL = '#aab2ba', LAMP = '#ffe58a';
+const MADE = { [GLASS]: MT.glass, [BRICK]: MT.brick, [ROOF]: MT.roof, '#83c6de': MT.glass };
 
 const flat = g => { const n = g.index ? g.toNonIndexed() : g; n.computeVertexNormals(); return n; };
 // solid from a flat outline: plan view [x, z] raised h; front view [x, y] pushed along z; side view [z, y] pushed along x
@@ -13,7 +15,7 @@ const extrude = (pts, depth) => new THREE.ExtrudeGeometry(new THREE.Shape(pts.ma
 function make() {
   const b = new Builder(), signs = [];
   const k = { b };
-  k.add = (geo, color, x = 0, y = 0, z = 0, rot, scale) => { b.add(geo, { at: V(x, y, z), rot, scale, color }); return k; };
+  k.add = (geo, color, x = 0, y = 0, z = 0, rot, scale) => { b.add(geo, { at: V(x, y, z), rot, scale, color, mt: MADE[color] }); return k; };
   k.box = (w, h, d, x, y, z, color, rot) => k.add(new THREE.BoxGeometry(w, h, d), color, x, y, z, rot);
   k.span = (x0, x1, y0, y1, z0, z1, color) => k.box(x1 - x0, y1 - y0, z1 - z0, (x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, color);
   k.cyl = (r0, r1, h, x, y, z, color, s = 10, rot) => k.add(new THREE.CylinderGeometry(r0, r1, h, s), color, x, y, z, rot);
