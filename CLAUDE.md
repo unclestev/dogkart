@@ -20,3 +20,5 @@
 - The mutt is modelled on the owner's description: half Husky/German Shepherd, half Staffie/Pit Bull, brindle, lean, about 55 lb.
 - `js/places/<course>.js` (from `tools/build-places.mjs`) replaces a town's buildings and landmarks for LOOKS only; race rules read `js/tracks/*`, so changing it needs no arcade copy and no `RULES` bump. `js/street.js` is looks only too.
 - Speed: keep draw counts under about 450 a frame. Trees near the camera are drawn in full, the rest as light groups (`leaves` in `js/world.js`).
+- Dogs: coats and fur are in `js/looks.js` (looks only, NOT in `dogs.js`, which the arcade copies). After changing colours or shapes run `node tools/build-dogs.mjs`; check with `tools/dog-view.html`. The mutt is modelled on the owner's description: mostly black, copper brindle, left front leg white half way up; no other white. It is also on the logo and app icon (`tools/logo.html`).
+- Fur is layers of hair drawn over each dog (`furOf` in `js/racer.js`); `js/view.js` limits it to the player's dog and the nearest few.

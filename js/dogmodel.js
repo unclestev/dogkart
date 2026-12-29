@@ -21,14 +21,14 @@ export const box = (x, y, z, r = 0) => { if (!r) return new THREE.BoxGeometry(x,
 
 export function coat(D) { // returns painters for the body and head; v = position in the part's own space
   const [bs, un, pat, ex] = D.coat, B = col(bs), U = col(un), X = col(ex || bs), W = col('#f7f4ec');
-  const brindle = (v, c) => { const s = Math.sin(v.y * 30 + Math.sin(v.x * 9 + v.z * 6) * 2.4 + v.z * 13 + Math.sin(v.y * 7) * 2), k = sm(.05, .55, s) * (.72 + .28 * noise(v.x * 2, v.y * 2, v.z * 2)); return mixc(c, X, k * .92); };
+  const brindle = (v, c) => c;      // the stripes themselves are drawn hair by hair (racer.js); build-dogs.mjs says where
   const body = v => {
     const front = sm(.05, .26, v.z), low = sm(.62, .4, v.y); let c = mixc(B, U, front * .85 * (1 - Math.min(1, Math.abs(v.x) * 2.6)) + low * .3);
-    if (pat === 'saddle') c = mixc(c, X, sm(.12, -.06, v.z) * sm(.42, .6, v.y));
+    if (pat === 'saddle') c = mixc(c, X, Math.max(sm(.17, .0, v.z + Math.sin(v.y * 19) * .015) * sm(.3, .5, v.y), sm(.17, .24, Math.abs(v.x)) * sm(.44, .58, v.y)));
     if (pat === 'husky') c = mixc(B, U, Math.max(sm(.02, .16, v.z), low * .7));
     if (pat === 'corgi') c = mixc(B, U, sm(.06, .15, v.z));
     if (pat === 'patch') c = mixc(B, X, sm(.12, .2, v.z + Math.sin(v.y * 9) * .03) * sm(.34, .16, Math.abs(v.x)));
-    if (pat === 'brindle') { c = brindle(v, mixc(B, U, front * .5)); c = mixc(c, W, sm(.17, .24, v.z) * sm(.13, .05, Math.abs(v.x) + Math.abs(v.y - .72) * .35)); }
+    if (pat === 'brindle') c = mixc(B, U, front * .5);
     if (D.fluff || D.curly) c = c.clone().multiplyScalar(1 + noise(v.x * 6, v.y * 6, v.z * 6) * .07);
     return c;
   };
@@ -38,7 +38,7 @@ export function coat(D) { // returns painters for the body and head; v = positio
     if (pat === 'husky') { const m = sm(.0, .1, v.z) * Math.max(sm(.1, -.02, v.y), sm(.05, .09, ax) * sm(.24, .15, ax) * sm(.24, .14, v.y)); c = mixc(B, W, Math.max(m, snout)); }
     if (pat === 'corgi') c = mixc(B, W, Math.max(face * sm(.075, .035, ax), snout, sm(-.06, -.16, v.y) * face));
     if (pat === 'patch') c = mixc(B, X, Math.max(face * sm(.08, .04, ax), snout * .95));
-    if (pat === 'brindle') { c = brindle(v, mixc(B, U, face * .3)); c = mixc(c, X, snout * .72); }
+    if (pat === 'brindle') c = B.clone();
     if (pat === 'mask') c = mixc(B, X, Math.max(snout, sm(.12, .24, v.z) * sm(.08, -.04, v.y) * .95, sm(.11, .05, Math.hypot(ax - .12, v.y - .07)) * face * .7));
     if (D.curly) c = c.clone().multiplyScalar(1 + noise(v.x * 7, v.y * 7, v.z * 7) * .08);
     return c;
