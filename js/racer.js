@@ -6,7 +6,9 @@ const pull = async f => { const r = await fetch(new URL('../models/' + f, import
 /** One dropped download on a weak signal must not leave the player on the loading screen: three tries. */
 const get = async f => unpack(await pull(f).catch(() => wait(500).then(() => pull(f))).catch(() => wait(1500).then(() => pull(f))));
 export const loadFile = f => (files[f] ||= get(f).catch(e => { delete files[f]; throw e; }));
-export const loadDogs = (list = DOGS) => Promise.all(list.map(async D => { dogs[D.id] ||= await loadFile(`dogs/${D.id}.bin`); }));
+const old = typeof location !== 'undefined' && /[?&]oldlab\b/.test(location.search);
+const picture = async (f, key, colour) => { if (tex[key]) return; const one = () => new THREE.TextureLoader().loadAsync(new URL('../models/' + f, import.meta.url).href); tex[key] = await one().catch(() => wait(500).then(one)).catch(() => wait(1500).then(one)).then(t => { t.flipY = false; t.anisotropy = 4; if (colour) t.colorSpace = THREE.SRGBColorSpace; return t; }); };
+export const loadDogs = (list = DOGS) => Promise.all(list.map(async D => { const c = old ? null : look(D).skin; if (!c) dogs[D.id] ||= await loadFile(`dogs/${D.id}.bin`); else { const M = look(D).model || 'lab'; dogs[M] ||= await loadFile(`dogs/${M}.bin`); await Promise.all([[c, 1], ...(look(D).bump === null ? [] : [[look(D).bump || 'normal']])].map(([n, s]) => picture(`dogs/lab-${n}.webp`, 'lab' + n, s))); } }));
 export async function loadKarts(list = KARTS) { await Promise.all(list.map(async K => { const f = await loadFile(`karts/${K.id}.bin`); if (f.tex) await Promise.all([['color', 1], ['normal'], ['rough']].map(async ([n, s]) => { tex[f.tex + n] ||= await new THREE.TextureLoader().loadAsync(new URL(`../models/karts/${f.tex}-${n}.webp`, import.meta.url).href).then(t => { t.flipY = false; t.anisotropy = 4; if (s) t.colorSpace = THREE.SRGBColorSpace; return t; }); })); karts[K.id] = f; })); }
 
 // ---- materials ----
@@ -57,7 +59,19 @@ const partsOf = f => Object.fromEntries(f.parts.map(p => [p.name, p]));
 /** A mesh with a light version for far away; setFar(on) on the racer swaps them all. */
 function duo(name, F, p, mat, paint) { const hi = geo(name, F[p], paint), lo = F[p + '-'] ? geo(name, F[p + '-'], paint) : hi, m = new THREE.Mesh(hi, mat); m.position.set(...F[p].at); m.castShadow = true; m.receiveShadow = true; m.userData = { hi, lo, keep: true }; return m; }
 
+/** The labs: a downloaded model (tools/build-labs.mjs) with its own picture for the coat instead of the sculpted dogs' coloured points and hair layers. */
+const labs = {}, BANDANA = patch(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, side: THREE.DoubleSide }), { rim: 'vec3(.1)', pow: 3 }), GLINT = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+function labDog(D) {
+  const L = D.model || 'lab', F = partsOf(dogs[L]), g = new THREE.Group(), G = { body: g, paws: new THREE.Group(), head: new THREE.Group(), tail: new THREE.Group() }, m = labs[D.id] ||= patch(new THREE.MeshStandardMaterial({ map: tex['lab' + D.skin], normalMap: D.bump === null ? null : tex['lab' + (D.bump || 'normal')], normalScale: new THREE.Vector2(.5, .5), roughness: .72, envMapIntensity: .45, side: THREE.DoubleSide }), { rim: 'diffuseColor.rgb*.5+vec3(.012,.012,.013)', pow: 3.2, fur: 1 });
+  for (const p of ['body', 'paws', 'head', 'tail']) { if (!F[p]) continue; const q = duo('dog' + L, F, p, m); if (p === 'head' || p === 'tail') { G[p].position.copy(q.position); q.position.set(0, 0, 0); } G[p].add(q); if (p !== 'body') g.add(G[p]); }
+  { const m = duo('dog' + L, F, 'cloth', BANDANA, [D.kart, D.trim]); g.add(m); }
+  // a wet glint on each eye, and lids for blinking
+  const lids = new THREE.Group(), b = new Builder(), l = new Builder(); for (const [x, y, z, nx, ny, nz] of dogs[L].eyes) { b.add(ball(8, 6), { at: V(x + nx * .012 + .004, y + ny * .012 + .006, z + nz * .012), scale: V(.0032, .0032, .0032), color: '#ffffff' }); l.add(ball(12, 8), { at: V(x - nx * .004, y - ny * .004, z - nz * .004), scale: V(.021, .017, .02), color: D.coat[0] }); }
+  { const m = new THREE.Mesh(b.geometry(), GLINT); G.head.add(m); lids.add(new THREE.Mesh(l.geometry(), CLOTH)); lids.visible = false; G.head.add(lids); for (const o of [m, lids.children[0]]) { o.userData.keep = true; o.geometry.userData.keep = true; } }
+  g.scale.setScalar(D.size); g.userData = { head: G.head, tail: G.tail, paws: G.paws, lids, setFur() {} }; return g;
+}
 export function makeDog(D0) {
+  { const D = look(D0); if (D.skin && dogs[D.model || 'lab'] && tex['lab' + D.skin]) return labDog(D); }
   const D = look(D0), f = dogs[D.id], F = partsOf(f), g = new THREE.Group(), head = new THREE.Group(), paws = new THREE.Group(), tail = new THREE.Group(), hair = [], part = p => { const m = duo('dog' + D.id, F, p, p === 'cloth' ? CLOTH : furOf(D)[0]); if (p !== 'cloth') { const h = coatOf(m, D, LAY[p]); hair.push(h); (p === 'body' ? g : p === 'paws' ? paws : p === 'head' ? head : tail).add(h); } return m; };
   g.add(part('body'), part('cloth')); paws.add(part('paws')); head.add(part('head')); tail.add(part('tail')); g.add(paws, head, tail);
   const key = 'face' + D.id, e = f.eye; let E = cache.get(key); if (!E) { const b = new Builder(), iris = D.eye || (D.id === 'mutt' || D.id === 'blacklab' ? '#7a4218' : '#5a3014'), [nx, ny, nz, nw] = f.nose, [, ty, tz, ml] = f.tongue;
@@ -75,7 +89,10 @@ export function makeDog(D0) {
   head.position.set(0, 1.02, .17); head.scale.setScalar((D.lean ? .97 : D.id === 'mastiff' ? 1.1 : 1.04) * 1.06); tail.position.set(0, .2, -.27); g.scale.setScalar(D.size); const setFur = n => { for (const h of hair) { h.visible = n > 0; h.count = n; } }; setFur(SHELLS); g.userData = { head, tail, paws, lids, setFur }; return g;
 }
 /** A dog that only sits there (light version, for the crowd). */
-export function stillDog(id) { const D = DOGS.find(d => d.id === id); if (!D || !dogs[id]) return null; const g = makeDog(D); g.traverse(o => { if (o.userData.lo) o.geometry = o.userData.lo; }); g.userData.lids.traverse(o => { o.visible = false; }); g.userData.setFur(0); return g; }
+export function stillDog(id) { const D = DOGS.find(d => d.id === id), k = D && look(D).skin; if (!D || !(dogs[id] || tex['lab' + k])) return null; const g = makeDog(D); let px = null; g.traverse(o => { if (!o.userData.lo) return; o.geometry = o.userData.lo; if (o.geometry.attributes.color) return;
+  // the crowd is drawn in one go without pictures, so each corner takes its colour from the coat's picture
+  if (!px) { const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d', { willReadFrequently: true }); x.drawImage(tex['lab' + k].image, 0, 0, 128, 128); px = x.getImageData(0, 0, 128, 128).data; }
+  const q = o.geometry = o.geometry.clone(), u = q.attributes.uv, C = new Float32Array(u.count * 3), t = new THREE.Color(); for (let i = 0; i < u.count; i++) { const j = (Math.min(127, u.getY(i) * 128 | 0) * 128 + Math.min(127, u.getX(i) * 128 | 0)) * 4; t.setRGB(px[j] / 255, px[j + 1] / 255, px[j + 2] / 255, THREE.SRGBColorSpace).toArray(C, i * 3); } q.setAttribute('color', new THREE.BufferAttribute(C, 3)); }); g.userData.lids.traverse(o => { o.visible = false; }); g.userData.setFur(0); return g; }
 export function makeKart(D, K) {
   const f = karts[K.id] || karts.classic, F = partsOf(f), g = new THREE.Group(), mat = f.tex ? skin(f.tex) : PAINT, paint = f.tex ? null : [D.kart, D.trim], part = p => duo('kart' + (karts[K.id] ? K.id : 'classic'), F, p, mat, paint), body = part('body'), wheels = []; g.add(body);
   for (const n of ['fl', 'fr', 'bl', 'br']) { const p = new THREE.Group(), m = part(n); p.position.copy(m.position); m.position.set(0, 0, 0); p.add(m); g.add(p); wheels.push(p); }

@@ -14,7 +14,7 @@ Kart racing with dogs, on courses that follow real roads. Runs in the browser: p
 
 ## Working on it
 
-No build step. Serve the folder (`python -m http.server 8020`) and open it. Tests: `npm test` (Node 22+).
+No build step. Serve the folder (`node tools/serve.mjs`) and open it. Tests: `npm test` (Node 22+).
 
 | Path | What it is |
 |---|---|
@@ -30,6 +30,9 @@ No build step. Serve the folder (`python -m http.server 8020`) and open it. Test
 | `js/town.js`, `js/landmarks.js` | Town scenery and landmark models (`tools/landmark-view.html` shows them) |
 | `tools/tour.html` | Contact sheet of a course (`?c=oswego&at=0,.1&h=45`) |
 | `tools/dog-view.html` | Viewer for dogs and karts (`?dog=mutt&kart=1&yaw=0.5`) |
+| `tools/build-labs.mjs`, `tools/build-lab-coats.py` | Turn the downloaded Labrador into the labs and the breeds without a model of their own: shape, pose, coats |
+| `tools/rig-dogs.py` | Gives the downloaded golden, husky, corgi, pit bull and Spanish mastiff the Labrador's bones, so `build-labs.mjs` can seat them |
+| `tools/serve.mjs` | Local server for playing and testing: `node tools/serve.mjs` |
 | `tools/build-dogs.mjs`, `tools/build-own-karts.mjs`, `tools/build-karts.mjs` | Make the files in `models/` |
 | `tools/build-logo.py`, `tools/logo.html` | Make the logo and app icon |
 
