@@ -18,13 +18,11 @@ A small Cloudflare Worker that keeps a player's medals, bones, bought looks, rec
 
 Then open the game at http://localhost:8020: on localhost it always uses `http://localhost:8789`. No Cloudflare account is needed.
 
-## Putting it online (not done yet)
+## Online since 2026-12-29
 
-1. Push the repository, so Cloudflare can see `saves/`. Online saves stay hidden in the game until step 3.
-2. The owner, in the Cloudflare dashboard, in the account that has `dogkart-rooms`: **Workers & Pages -> Create application -> GitHub**, repository `dogkart`, name `dogkart-saves`, no build command, deploy command `npx wrangler deploy --config saves/wrangler.toml`. `dogkart-rooms` is not touched.
-3. Check that https://dogkart-saves.sfailla.workers.dev answers "Dog Kart saves", put that address in `LIVE` in `js/cloud.js`, and push again.
+At `https://dogkart-saves.sfailla.workers.dev` (`LIVE` in `js/cloud.js`; empty it to hide online saves in the game). Set up by the owner in the Cloudflare dashboard, in the account that has `dogkart-rooms`: **Workers & Pages -> Create application -> GitHub**, repository `dogkart`, name `dogkart-saves`, no build command, deploy command `npx wrangler deploy --config saves/wrangler.toml`.
 
-A push to `main` then deploys it by itself, like the rooms. Saves are kept.
+A push to `main` deploys it again (check run "Workers Builds: dogkart-saves"). Saves are kept.
 
 ## Free plan
 

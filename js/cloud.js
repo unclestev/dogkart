@@ -1,6 +1,6 @@
 // Online saves: keeps this device's progress in step with the player's other devices, through saves/ (a small Cloudflare Worker).
 // Off until the player turns it on. The game never waits for it: everything is saved on the device first and sent when there is a connection.
-const LIVE = '';                                                          // the save server's address, https://…; empty = not online yet, and online saves stay hidden
+const LIVE = 'https://dogkart-saves.sfailla.workers.dev';                                                          // the save server's address, https://…; empty = not online yet, and online saves stay hidden
 const local = typeof location !== 'undefined' && location.hostname === 'localhost';
 export const SAVES = local ? 'http://localhost:8789' : LIVE;
 const hex = b => Array.from(new Uint8Array(b), v => v.toString(16).padStart(2, '0')).join(''), sha = async t => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t))), b64 = t => btoa(String.fromCharCode(...new TextEncoder().encode(t)));
