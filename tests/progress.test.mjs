@@ -1,9 +1,9 @@
 // Medals, bones, unlocks, transfer codes and the reversed courses. node tests/progress.test.mjs
 import assert from 'node:assert/strict'; import { COURSES } from '../js/courses.js'; import { DOGS } from '../js/dogs.js'; import { KARTS, COMMON } from '../js/karts.js'; import { loadTrack } from '../js/track.js'; import { reversed } from '../js/reverse.js'; import { createRace, step } from '../js/sim.js';
-import { MEDAL_COURSES, LADDER, SHOP, MAX_POINTS, readProgress, points, open, courseOpen, reward, buy, styleOf, toCode, fromCode, merge, targets, timeMedal, has } from '../js/progress.js';
+import { TUNE_AT } from '../js/tune.js'; import { MEDAL_COURSES, LADDER, SHOP, MAX_POINTS, readProgress, points, open, courseOpen, reward, buy, styleOf, toCode, fromCode, merge, targets, timeMedal, has } from '../js/progress.js';
 const courses = COURSES, race = (p, o) => reward(p, { course: 'springlake', cls: 0, place: 1, bones: 0, courses, ...o });
 assert.deepEqual(MEDAL_COURSES, COURSES.map(c => c.id)); assert(MEDAL_COURSES.length <= 8 && SHOP.length <= 32); assert.equal(MAX_POINTS, 72); assert.equal(LADDER.at(-1).at, MAX_POINTS); assert.equal(new Set(SHOP.map(s => s.id)).size, SHOP.length);
-for (const L of LADDER) if (L.kind === 'dog') assert(DOGS.some(d => d.id === L.id)); else if (L.kind === 'kart') assert(KARTS.some(k => k.id === L.id && k.earned)); else if (L.kind !== 'reverse') assert.equal(SHOP.find(s => s.id === L.id).at, L.at);
+for (const L of LADDER) if (L.kind === 'dog') assert(DOGS.some(d => d.id === L.id)); else if (L.kind === 'kart') assert(KARTS.some(k => k.id === L.id && k.earned)); else if (L.kind === 'tuning') assert.equal(L.at, TUNE_AT); else if (L.kind !== 'reverse') assert.equal(SHOP.find(s => s.id === L.id).at, L.at);
 assert.equal(COMMON, 6);
 // broken or hostile saves never break the game, and the old "won" list still counts
 for (const bad of [null, undefined, 7, 'x', [], { medals: 3, bones: -4, own: 'cherry', use: 9 }, { medals: { springlake: [9, -1, 'a', null] }, bones: 1e9, own: ['nope', 'gold'], use: { paint: 'champion' } }]) { const p = readProgress(bad); assert(points(p) >= 0 && points(p) <= 72); assert.deepEqual(p.use, {}); }

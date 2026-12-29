@@ -6,9 +6,9 @@ A small Cloudflare Worker that connects up to 8 racers in a private room of Dog 
 - **It never runs the race.** Every device runs the same repeatable race; the server passes on everybody's steering in one order for all. Each device shows its own guess of "now" and redoes the last moments when a guess was wrong.
 - The one thing it decides: a racer silent for about 2 seconds is driven by the computer from an exact moment on, and gets the wheel back at an exact moment. Somebody who reconnects gets the whole race so far and runs it again in a second or so.
 - **Saves nothing**: no database, no log of names. Messages are rebuilt field by field before they are passed on. The steering of the current race is kept in memory until the race ends.
-- The host (whoever has been in the room longest) picks course and speed and starts. Computer dogs fill the free places.
+- The host (whoever has been in the room longest) picks course, speed and stock or tuned karts, and starts. In a stock room the server drops everybody's parts. Computer dogs fill the free places.
 - Only pages of `ALLOWED_ORIGINS` may connect (a browser rule; a script can fake it). Joining is limited to 20 a minute per address, a racer to 30 messages a second. No accounts, passwords, keys or secrets.
-- `DOG_COUNT` and `COURSE_IDS` in `core.js` must match the game (a test checks).
+- `DOG_COUNT`, `TUNE_COUNT` and `COURSE_IDS` in `core.js` must match the game (a test checks).
 
 ## Try it on this computer
 

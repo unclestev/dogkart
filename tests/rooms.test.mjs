@@ -1,7 +1,7 @@
 // The room server's rules (rooms/src/core.js): who gets in, what is passed on, what never is.
 import assert from 'node:assert/strict';
-import { RoomCore, CODE, okOrigin, cleanName, MAX_PLAYERS, DOG_COUNT, COURSE_IDS, LAG, SETTLE } from '../rooms/src/core.js';
-import { DOGS } from '../js/dogs.js';
+import { RoomCore, CODE, okOrigin, cleanName, MAX_PLAYERS, DOG_COUNT, COURSE_IDS, TUNE_COUNT, LAG, SETTLE } from '../rooms/src/core.js';
+import { DOGS } from '../js/dogs.js'; import { TUNES } from '../js/tune.js';
 import { COURSES } from '../js/courses.js';
 import { cleanCode, newCode, pretty } from '../js/net.js';
 assert.equal(DOG_COUNT, DOGS.length); assert.deepEqual(COURSE_IDS, COURSES.map(c => c.id));
@@ -9,7 +9,7 @@ const room = () => { const L = []; let t = 1e6; const R = new RoomCore(() => L.f
   return { R, tick: ms => { t += ms; }, say: (w, m) => R.message(w, typeof m === 'string' ? m : JSON.stringify(m)), come(key, h = {}) { const w = { readyState: 1, got: [], att: null, closed: 0, send(s) { this.got.push(JSON.parse(s)); }, close(c) { this.closed = c; this.readyState = 3; }, serializeAttachment(a) { this.att = JSON.stringify(a); }, deserializeAttachment() { return this.att && JSON.parse(this.att); }, last(k) { return this.got.filter(m => m.t === k).at(-1); } }; L.push(w); R.enter(w, key); if (h) R.message(w, JSON.stringify({ t: 'h', n: key, dog: 1, v: 3, ...h })); return w; } }; };
 { // hosts, settings, junk
   const r = room(), a = r.come('A'), b = r.come('B', { n: '<b>Kim</b>\u202e', dog: 99 }); assert.equal(a.last('who').host, 1); assert.deepEqual(a.last('who').list[1], { id: 2, n: 'bKim/b', dog: 0, kart: 0, v: 3 }); assert(!JSON.stringify([a.got, b.got]).includes('key'));
-  r.say(b, { t: 'set', course: 'oswego', cls: 2 }); assert.equal(a.last('who').set.course, 'springlake', 'only the host chooses'); r.say(a, { t: 'set', course: 'oswego', cls: 2, evil: 1 }); assert.deepEqual(b.last('who').set, { course: 'oswego', cls: 2 }); r.say(a, { t: 'set', course: '../x', cls: 9 }); assert.deepEqual(b.last('who').set, { course: 'springlake', cls: 0 });
+  r.say(b, { t: 'set', course: 'oswego', cls: 2 }); assert.equal(a.last('who').set.course, 'springlake', 'only the host chooses'); r.say(a, { t: 'set', course: 'oswego', cls: 2, evil: 1 }); assert.deepEqual(b.last('who').set, { course: 'oswego', cls: 2, tune: false }); r.say(a, { t: 'set', course: '../x', cls: 9 }); assert.deepEqual(b.last('who').set, { course: 'springlake', cls: 0, tune: false });
   const n = b.got.length; for (const j of ['', '{', 'null', '[]', '5', '{"t":"x"}', 'x'.repeat(9999)]) r.say(a, j); assert.equal(b.got.length, n); r.say(b, { t: 'go' }); assert(!r.R.race); r.R.drop(a); a.readyState = 3; assert.equal(b.last('who').host, 2, 'the next one becomes host'); }
 { // karts travel to everybody; nonsense becomes the first kart
   const r = room(), a = r.come('A', { kart: 4 }), b = r.come('B', { kart: 'x' }); assert.deepEqual(b.last('who').list.map(q => q.kart), [4, 0]); r.say(a, { t: 'go' }); const g = b.last('go').grid; assert.equal(g.find(q => q.id === 1).kart, 4); assert.equal(g.find(q => q.id === 2).kart, 0); assert(g.every(q => Number.isInteger(q.kart))); }
@@ -24,4 +24,5 @@ const room = () => { const L = []; let t = 1e6; const R = new RoomCore(() => L.f
 { const r = room(), a = r.come('A'), b = r.come('B'); b.got.length = 0; for (let i = 0; i < 900; i++) r.say(a, { t: 'h', n: 'x', dog: i % 15, v: 3 }); assert.equal(a.closed, 4008, 'a flood is hung up on'); assert(b.got.length < 100); }
 for (let i = 0; i < 50; i++) { const c = newCode(); assert(CODE.test(c)); assert.equal(cleanCode(' ' + pretty(c).toLowerCase()), c); assert.equal(cleanCode('https://x.example/#room=' + c), c); } assert.equal(cleanCode('ABC'), null);
 assert.equal(Array.from(cleanName('🐕'.repeat(30))).length, 14); assert.equal(cleanName(7), 'Racer'); const O = 'https://unclestev.github.io'; assert(okOrigin(O, O)); for (const o of [null, '', 'https://evil.example', O + '.evil.example']) assert(!okOrigin(o, O));
+{ const r = room(), a = r.come('A', { tune: 26 }), b = r.come('B', { tune: 27 }); r.say(b, { t: 'set', course: 'addison', cls: 0, tune: true }); assert.equal(a.last('who').set.tune, false, 'only the host allows tuning'); r.say(a, { t: 'go' }); assert(b.last('go').grid.every(g => g.tune === 0), 'stock room'); r.say(a, { t: 'stop' }); r.say(a, { t: 'set', course: 'addison', cls: 0, tune: true }); r.say(a, { t: 'go' }); const g = b.last('go').grid; assert.equal(b.last('go').tune, true); assert.equal(g.find(q => q.id === 1).tune, 26); assert(g.filter(q => q.id !== 1).every(q => q.tune === 0), 'nonsense and computers are stock'); assert.equal(TUNE_COUNT, TUNES); }
 console.log('room rules ok');

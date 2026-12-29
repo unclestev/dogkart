@@ -4,13 +4,15 @@
 // NetRace has no socket, clock or page in it (tests/net.test.mjs). Room is the line to the server (rooms/README.md).
 import { createRace, step, copyRace, hashRace, packInput, IDLE, TICK, RULES } from './sim.js';
 
+/** What everybody in a room must share: the race rules and the numbers in tune.js. Bump the last part when only those change. */
+export const ROOM_RULES = +RULES * 100 + 1;
 const COAST = packInput({ steer: 0, gas: 1, brake: 0 }), CHECK = 600, CHUNK = 60;
 export class NetRace {
   /** go: the server's start message; slot: my place in go.grid; now(): the server's clock in ms; send(msg); perf(): ms, for the time budget */
   constructor(T, go, slot, { now, send, perf = () => 0, laps, before = () => {}, nudge = () => {} }) {
     Object.assign(this, { T, go, slot, now, send, perf, laps, before, nudge }); this.shown = this.fresh(); this.hashes = new Map(); this.theirs = []; this.reset();
   }
-  fresh() { return createRace(this.T, this.go.seed, this.go.grid.map(g => ({ dog: g.dog, human: g.id > 0 })), { cls: this.go.cls, laps: this.laps, wait: 45 }); }
+  fresh() { return createRace(this.T, this.go.seed, this.go.grid.map(g => ({ dog: g.dog, human: g.id > 0, tune: g.tune })), { cls: this.go.cls, laps: this.laps, wait: 45 }); }
   reset() {
     this.sure = this.fresh(); this.inp = this.go.grid.map(() => []); this.last = this.go.grid.map(() => -1); this.ctl = this.go.grid.map(g => [[0, g.id > 0]]);
     this.sent = 0; this.dirty = true; this.asked = 0; this.fired = new Map(); this.events = []; this.catching = false; this.ended = false; this.split = 0; this.redone = -9;
@@ -83,13 +85,13 @@ let fixedKey = null; const myKey = () => { let k = ss('dogkart-key') || fixedKey
 
 /** on: { change(), go(go, first), race(m), stop(), closed(why) } */
 export class Room {
-  constructor(code, hello, on) { Object.assign(this, { code, hello, on, state: 'wait', id: 0, max: 8, list: [], host: 0, set: { course: 'springlake', cls: 0 }, race: false, offset: 0, pings: [], tries: 0, dead: false }); ss('dogkart-room', code); this.beat = setInterval(() => this.pulse(), 2500); this.connect(); }
+  constructor(code, hello, on) { Object.assign(this, { code, hello, on, state: 'wait', id: 0, max: 8, list: [], host: 0, set: { course: 'springlake', cls: 0, tune: false }, race: false, offset: 0, pings: [], tries: 0, dead: false }); ss('dogkart-room', code); this.beat = setInterval(() => this.pulse(), 2500); this.connect(); }
   now() { return performance.now() + this.offset; }
   get isHost() { return !!this.id && this.host === this.id; }
   send(m) { if (this.sock?.readyState === 1) this.sock.send(JSON.stringify(m)); }
   ping() { this.send({ t: 'c', c: performance.now() }); }
   pulse() { const s = this.sock; if (!s || s.readyState !== 1) return; if (performance.now() - this.heard > 9000 && !document.hidden) { this.lost(); try { s.close(); } catch { /* gone */ } return; } s.send('p'); this.ping(); }
-  sayHello() { this.send({ t: 'h', v: +RULES, ...this.hello() }); }
+  sayHello() { this.send({ t: 'h', v: ROOM_RULES, ...this.hello() }); }
   connect() {
     clearTimeout(this.timer); if (this.dead) return; let s; try { s = this.sock = new WebSocket(`${SERVER}/r/${this.code}?key=${myKey()}`); } catch { return this.lost(); } this.heard = performance.now();
     s.onmessage = e => { if (s !== this.sock) return; this.heard = performance.now(); if (e.data === 'q') return; let m; try { m = JSON.parse(e.data); } catch { return; } this.take(m); };

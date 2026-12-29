@@ -1,6 +1,7 @@
 // What a player has earned: medals (skill) open new things, bones (playing) buy looks. No screen and no storage here, so tests can check it.
-// Nothing in here ever changes how a kart drives, and the leaderboards never look at it.
+// Medals also open kart tuning (tune.js). The leaderboards never look at any of it.
 import { TIMES } from './times.js';
+import { TUNE_AT } from './tune.js';
 
 /** Order matters: transfer codes store medals and things by their place in these lists. Only ever add at the end. */
 export const MEDAL_COURSES = ['springlake', 'addison', 'bensenville', 'oswego', 'yorkville', 'lakeshore'];
@@ -9,6 +10,7 @@ export const LADDER = [
   { at: 6, id: 'bulldog', kind: 'dog', name: 'American Bulldog', say: 'a new dog' },
   { at: 12, id: 'rowboat', kind: 'kart', name: 'Rowboat', say: 'a new kart' },
   { at: 20, id: 'reverse', kind: 'reverse', name: 'Reverse courses', say: 'drive the towns backward for double bones' },
+  { at: TUNE_AT, id: 'tuning', kind: 'tuning', name: 'Kart tuning', say: 'swap tires, gears and frame' },
   { at: 30, id: 'rainbow', kind: 'flame', name: 'Rainbow boost', say: 'boost flames in every color' },
   { at: 45, id: 'champion', kind: 'paint', name: 'Champion paint', say: 'black with gold trim' },
   { at: 72, id: 'gold', kind: 'kart', name: 'Gold kart', say: 'every medal there is' },

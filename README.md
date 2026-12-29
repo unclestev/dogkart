@@ -21,6 +21,7 @@ No build step. Serve the folder (`node tools/serve.mjs`) and open it. Tests: `np
 |---|---|
 | `js/sim.js` | The race rules. Repeatable: same seed and inputs give the same race |
 | `js/progress.js`, `js/times.js` | Medals, bones, unlocks, the shop and the transfer code; times to beat (`node tools/build-times.mjs`) |
+| `js/tune.js` | Kart tuning: three parts, each stock or one of two trade-offs. Time trials are always stock |
 | `js/save.js`, `js/cloud.js`, `saves/` | Online saves shared between a player's devices: merge rules, the game's side, the Cloudflare Worker (`saves/README.md`) |
 | `js/reverse.js` | Turns a course's data around for the reverse courses |
 | `js/hazards.js`, `js/hazview.js` | Hazards: the rules (part of the race), and how they look |

@@ -3,7 +3,7 @@ import { look } from './looks.js';
 import { COURSES } from './courses.js';
 import { OUTLINES } from './outlines.js';
 import { loadTrack } from './track.js';
-import { createRace, step, copyRace, packInput, RULES, TICK, CLASSES, COUNT, ITEMS } from './sim.js';
+import { createRace, dogStats, step, copyRace, packInput, RULES, TICK, CLASSES, COUNT, ITEMS } from './sim.js';
 import { createView, makePictures } from './view.js';
 import { loadDogs, loadKarts } from './racer.js';
 import { loadHazards } from './hazview.js';
@@ -17,6 +17,7 @@ import * as snd from './audio.js';
 import { encodeReplay, scoreOf } from './replay.js';
 import { reversed } from './reverse.js';
 import { cleanSave, mergeSave } from './save.js';
+import { PARTS, TUNE_AT, cleanTune, split, join, tuned, allowed } from './tune.js';
 import { Cloud, SAVES, tidy } from './cloud.js';
 import { MEDALS, MEDAL_COURSES, TRIAL, LADDER, SHOP, SLOTS, MAX_POINTS, readProgress, points, has, open as isOpen, courseOpen, targets, reward, buy, styleOf, toCode, fromCode, merge } from './progress.js';
 import { NetRace, Room, SERVER, newCode, pretty, cleanCode, lastRoom } from './net.js';
@@ -26,16 +27,16 @@ const Q = new URLSearchParams(location.search), low = Q.get('low') === '1' || (m
 const pref = (() => { try { return JSON.parse(localStorage.getItem('dogkart') || '{}'); } catch { return {}; } })(), savePref = () => { try { localStorage.setItem('dogkart', JSON.stringify(pref)); } catch { /* private mode */ } };
 if (!/^[0-9a-f]{8}$/.test(pref.me)) pref.me = Array.from(crypto.getRandomValues(new Uint8Array(4)), b => b.toString(16).padStart(2, '0')).join('');      // this device's own bone counter
 const prog = readProgress(pref.prog, pref.won, pref.me), saveProg = () => { pref.prog = prog; savePref(); cloud.soon(); }, picked = () => { pref.lookAt = Date.now(); cloud.soon(); }, testing = Q.has('all') && location.hostname === 'localhost', may = id => testing || isOpen(prog, id);      // ?all opens everything on a local copy
-const sel = { dog: dogIndex(may(pref.dog) ? pref.dog || 'mutt' : 'mutt'), kart: kartIndex(may(pref.kart) ? pref.kart || 'classic' : 'classic'), rev: false, cls: pref.cls ?? 0, course: [Q.get('course'), Q.get('mode')].find(v => COURSES.some(c => c.id === v)) || 'springlake', trial: false };
+const sel = { dog: dogIndex(may(pref.dog) ? pref.dog || 'mutt' : 'mutt'), kart: kartIndex(may(pref.kart) ? pref.kart || 'classic' : 'classic'), tune: cleanTune(pref.tune), rev: false, cls: pref.cls ?? 0, course: [Q.get('course'), Q.get('mode')].find(v => COURSES.some(c => c.id === v)) || 'springlake', trial: false };
 const tracks = {}; let G = null, view, pics, screen = 'title', stack = [], mode = 'demo', me = 0, acc = 0, last = 0, msgT = 0, rollT = 0, wrong = 0, endT = 0, mapBg = null, room = null, net = null, queue = [], turnNo = 0, lostT = 0, arcade = null, run = null, tape = [];
 const seedHex = () => [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join('');
 const fmt = t => { const m = Math.floor(t / 60), s = t - m * 60; return `${m}:${s < 10 ? '0' : ''}${(Math.floor(s * 100) / 100).toFixed(2)}`; };
 async function track(id, rev) { const key = id + (rev ? ':rev' : ''); let T = tracks[key]; if (!T) { const d = (await import(`./tracks/${id}.js`)).default; T = tracks[key] ||= loadTrack(rev ? reversed(d) : d); } await Promise.all([loadHazards(T), loadScenery(T)]); return T; }
 
 // ---------- screens ----------
-const SCREENS = ['trophies', 'shop', 'move', 'title', 'dogs', 'karts', 'courses', 'friends', 'lobby', 'set', 'pause', 'results'];
+const SCREENS = ['trophies', 'shop', 'move', 'title', 'dogs', 'karts', 'tune', 'courses', 'friends', 'lobby', 'set', 'pause', 'results'];
 function show(id) { screen = id; for (const s of SCREENS) $(s).hidden = s !== id; $('credit').hidden = id !== 'title'; layoutTouch(); if (id) { const f = $(id).querySelector('.on:not(:disabled)') || $(id).querySelector('.go') || $(id).querySelector('button'); f?.focus({ preventScroll: true }); } }
-const go = id => { stack.push(screen); show(id); }, back = () => { cancelWizard(); if (screen === 'pause') return resume(); if (screen === 'lobby') return; if (stack.length) show(stack.pop()); };
+const go = id => { stack.push(screen); show(id); }, back = () => { cancelWizard(); if (screen === 'tune') { tunedUp(); show(stack.pop()); if (room) drawLobby(); return; } if (screen === 'pause') return resume(); if (screen === 'lobby') return; if (stack.length) show(stack.pop()); };
 function layoutTouch() { $('touch').hidden = !(input.device === 'touch' && !screen && mode === 'race'); $('touch').classList.toggle('left', settings.side === 'left'); document.querySelector('.t-gas').hidden = settings.autoGas; }
 input.onDevice = layoutTouch;
 document.querySelectorAll('[data-back]').forEach(b => { b.onclick = back; });
@@ -44,7 +45,26 @@ document.addEventListener('click', e => { snd.unlock(); startTilt(); if (e.targe
 /** What is on the turntable; a locked dog or kart can be looked at but not taken. */
 const peek = { dog: 0, kart: 0, item: null }, needs = id => { const at = LADDER.find(l => l.id === id)?.at; return `Unlocks at ${at} medal points. You have ${points(prog)}.`; };
 function pickDog(i, focus) { const shut = !may(DOGS[i].id); peek.dog = i; if (!shut) sel.dog = i; $('bDog').disabled = shut; [...$('dogGrid').children].forEach((b, k) => b.classList.toggle('on', k === i)); const D = DOGS[i]; $('dName').textContent = look(D).name; $('dNote').textContent = shut ? needs(D.id) : D.note || `“${D.nick}”`; $('dStats').replaceChildren(...['Speed', 'Pickup', 'Handling', 'Weight', 'Off-road'].flatMap((n, k) => { const d = el('dd'); d.setAttribute('aria-label', D.s[k] + ' of 5'); for (let q = 0; q < 5; q++) d.append(el('i', q < D.s[k] ? 'f' : '')); return [el('dt', '', n), d]; })); if (focus) snd.bark(D.size, 1, .22); }
-function pickKart(i) { const shut = !may(KARTS[i].id); peek.kart = i; if (!shut) sel.kart = i; $('bKart').disabled = shut; [...$('kartGrid').children].forEach((b, k) => b.classList.toggle('on', k === i)); $('kName').textContent = KARTS[i].name; $('kNote').textContent = shut ? needs(KARTS[i].id) : KARTS[i].note; }
+function pickKart(i) { const shut = !may(KARTS[i].id); peek.kart = i; if (!shut) sel.kart = i; $('bKart').disabled = shut; [...$('kartGrid').children].forEach((b, k) => b.classList.toggle('on', k === i)); $('kName').textContent = KARTS[i].name; $('kNote').textContent = shut ? needs(KARTS[i].id) : KARTS[i].note; $('bTune').hidden = sel.trial || !!room; $('kFine').textContent = room ? 'Karts are for looks.' : sel.trial ? 'Karts are for looks. Time trials are always stock.' : 'Karts are for looks. Speed and handling come from your dog and the parts you tune.'; }
+// ---------- tuning ----------
+/** The parts on my kart in the next race. Alone: what my medals have opened. In a room everybody may use every part, so nobody starts behind. */
+const parts = () => (room || testing ? sel.tune : allowed(sel.tune, points(prog))), partNames = t => split(t).map((c, i) => (c ? PARTS[i].o[c].name : '')).filter(Boolean).join(', ') || 'Stock';
+const GAUGE = [['Speed', s => (s.vmax - 25.95) / .36], ['Pickup', s => (s.acc - 9) / 1.55], ['Handling', s => (s.turn - 1.12) / .085], ['Weight', s => (s.mass - .7) / .2], ['Off-road', s => (s.off - .5) / .045]];
+function drawTune() {
+  const shut = !room && !testing && points(prog) < TUNE_AT, t = parts(), C = split(t);
+  $('parts').replaceChildren(...PARTS.map((P, i) => { const box = el('div', 'part' + (shut ? ' shut' : '')), seg = el('div', 'seg'), o = P.o[C[i]], tx = el('p');
+    P.o.forEach((q, c) => { const b = el('button', c === C[i] ? 'on' : '', q.name.split(' ')[0]); b.disabled = shut; b.setAttribute('aria-label', q.name); b.onclick = () => { const w = split(sel.tune); w[i] = c; sel.tune = join(w); drawTune(); $('parts').children[i].querySelector('.on').focus({ preventScroll: true }); }; seg.append(b); });
+    if (o.d) tx.append(el('b', 'up', o.good), el('b', 'down', o.bad)); else tx.append(`${P.o[1].name}: ${P.o[1].good.toLowerCase()}. ${P.o[2].name}: ${P.o[2].good.toLowerCase()}.`);
+    box.append(el('h3', '', P.name), seg, tx); return box; }));
+  const a = dogStats(sel.dog), b = tuned(a, t); $('uName').textContent = look(DOGS[sel.dog]).name; $('uSay').textContent = shut ? `Tuning unlocks at ${TUNE_AT} medal points. You have ${points(prog)}.` : room ? 'In this room everybody can use every part.' : 'Every part gives something and takes something. Time trials are always stock.';
+  $('uStats').replaceChildren(...GAUGE.flatMap(([name, f]) => { const x = f(a), y = f(b), at = v => Math.max(3, Math.min(100, (v + 2) * 10)), d = el('dd'), k = el('i'), z = el('u', y > x + .01 ? 'up' : y < x - .01 ? 'down' : ''); k.style.width = at(Math.min(x, y)) + '%'; z.style.left = at(Math.min(x, y)) + '%'; z.style.width = at(Math.max(x, y)) - at(Math.min(x, y)) + '%'; d.setAttribute('aria-label', y > x + .01 ? 'better than stock' : y < x - .01 ? 'worse than stock' : 'as stock'); d.append(k, z); return [el('dt', '', name), d]; }));
+}
+function buildTune() {
+  $('bTune').onclick = $('bMyTune').onclick = () => { drawTune(); go('tune'); };
+  $('bTuned').onclick = back;
+}
+/** Leaving the garage, by any button, keeps what is on. */
+function tunedUp() { if (pref.tune === sel.tune) return; pref.tune = sel.tune; savePref(); picked(); if (room) room.sayHello(); }
 // ---------- courses that are won ----------
 const courseName = id => COURSES.find(c => c.id === id).name, locked = C => !testing && !courseOpen(prog, C);
 function padlock() { const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'lock'); s.setAttribute('aria-hidden', 'true'); for (const [d, a] of [['M7 11V8a5 5 0 0 1 10 0v3', { fill: 'none', stroke: '#17342b', 'stroke-width': 2.6 }], ['M5 10.5h14v10H5z', { fill: '#ffc81f', stroke: '#17342b', 'stroke-width': 1.6, 'stroke-linejoin': 'round' }], ['M12 14v3', { stroke: '#17342b', 'stroke-width': 2.4, 'stroke-linecap': 'round' }]]) { const p = document.createElementNS(ns, 'path'); p.setAttribute('d', d); for (const k in a) p.setAttribute(k, a[k]); s.append(p); } return s; }
@@ -52,13 +72,13 @@ function padlock() { const ns = 'http://www.w3.org/2000/svg', s = document.creat
 function medal(kind, name) { const m = el('i', 'medal ' + (MEDALS[kind] || 'none')); m.setAttribute('role', 'img'); m.setAttribute('aria-label', `${name}: ${MEDALS[kind] || 'no medal yet'}`); return m; }
 const SLOT_NAMES = [...CLASSES.map(c => c.name), 'Time trial'];
 /** Progress here and progress online (cloud.js): what is sent, and what coming back changes. */
-const mySave = () => cleanSave({ medals: prog.medals, earned: prog.earned, own: prog.own, best: pref.best, look: { at: pref.lookAt, dog: DOGS[sel.dog].id, kart: KARTS[sel.kart].id, use: prog.use } });
+const mySave = () => cleanSave({ medals: prog.medals, earned: prog.earned, own: prog.own, best: pref.best, look: { at: pref.lookAt, dog: DOGS[sel.dog].id, kart: KARTS[sel.kart].id, tune: sel.tune, use: prog.use } });
 const cloud = new Cloud({ get: () => pref.cloud || '', set: t => { pref.cloud = t; savePref(); }, pack: mySave, change: () => { if (screen === 'move') drawMove(); }, take: d => {
   const was = mySave(), m = mergeSave(was, cleanSave(d)); if (JSON.stringify(m) === JSON.stringify(was)) return; prog.medals = m.medals; prog.earned = m.earned; prog.own = m.own; pref.best = m.best;
-  if (m.look.at > was.look.at) { pref.lookAt = m.look.at; prog.use = readProgress({ ...m, use: m.look.use }).use; const [d, k] = [DOGS.findIndex(q => q.id === m.look.dog), KARTS.findIndex(q => q.id === m.look.kart)]; if (d >= 0 && may(DOGS[d].id)) { pref.dog = DOGS[d].id; if (!picking()) sel.dog = d; } if (k >= 0 && may(KARTS[k].id)) { pref.kart = KARTS[k].id; if (!picking()) sel.kart = k; } }
+  if (m.look.at > was.look.at) { pref.lookAt = m.look.at; pref.tune = m.look.tune; if (!picking()) sel.tune = m.look.tune; prog.use = readProgress({ ...m, use: m.look.use }).use; const [d, k] = [DOGS.findIndex(q => q.id === m.look.dog), KARTS.findIndex(q => q.id === m.look.kart)]; if (d >= 0 && may(DOGS[d].id)) { pref.dog = DOGS[d].id; if (!picking()) sel.dog = d; } if (k >= 0 && may(KARTS[k].id)) { pref.kart = KARTS[k].id; if (!picking()) sel.kart = k; } }
   pref.prog = prog; savePref(); redraw(); } });
 /** A choice is being made or used right now: news from another device must not change it underhand. */
-const picking = () => mode !== 'demo' || !!room || ['dogs', 'karts', 'courses'].includes(screen);
+const picking = () => mode !== 'demo' || !!room || ['dogs', 'karts', 'tune', 'courses'].includes(screen);
 /** Everything that shows progress. */
 function redraw() { drawTracks(); drawLocks(); drawTrophies(); if (screen === 'shop') drawShop(1); for (const o of $('lCourse').options) o.disabled = locked(COURSES.find(c => c.id === o.value)); }
 /** Pays out a finished race once: bones, a medal, and whatever that opens. */
@@ -120,7 +140,7 @@ function buildTrophies() {
 function buildMenus() {
   DOGS.forEach((D, i) => { const b = el('button'), im = el('img'); im.src = pics.dogs[D.id]; im.alt = ''; b.append(im, el('span', '', look(D).name)); b.onclick = () => { if (sel.dog === i && b.dataset.seen) return $('bDog').click(); $('dogGrid').querySelectorAll('button').forEach(q => delete q.dataset.seen); b.dataset.seen = 1; pickDog(i, 1); }; $('dogGrid').append(b); }); pickDog(sel.dog);
   KARTS.forEach((K, i) => { const b = el('button'), im = el('img'); im.src = pics.karts[K.id]; im.alt = ''; b.append(im, el('span', '', K.name)); b.onclick = () => { if (sel.kart === i && b.dataset.seen) return $('bKart').click(); $('kartGrid').querySelectorAll('button').forEach(q => delete q.dataset.seen); b.dataset.seen = 1; pickKart(i); }; $('kartGrid').append(b); }); pickKart(sel.kart);
-  drawTracks(); drawLocks(); buildTrophies();
+  drawTracks(); drawLocks(); buildTrophies(); buildTune();
   CLASSES.forEach((c, i) => { const b = el('button', i === sel.cls ? 'on' : '', c.name); b.onclick = () => { sel.cls = i; pref.cls = i; savePref(); [...$('cls').children].forEach((q, k) => q.classList.toggle('on', k === i)); if (sel.trial) drawTracks(); }; $('cls').append(b); });
   $('bRace').onclick = () => { sel.trial = false; pickDog(sel.dog); pickKart(sel.kart); go('dogs'); }; $('bTrial').onclick = () => { sel.trial = true; pickDog(sel.dog); pickKart(sel.kart); go('dogs'); }; $('bSet').onclick = () => { buildSettings(); go('set'); };
   $('bDog').onclick = () => { pref.dog = DOGS[sel.dog].id; savePref(); picked(); if (room) { room.sayHello(); stack = []; show('lobby'); return drawLobby(); } go('karts'); }; $('bKart').onclick = () => { drawTracks(); pref.kart = KARTS[sel.kart].id; savePref(); picked(); if (room) { room.sayHello(); stack = []; show('lobby'); return drawLobby(); } go('courses'); };
@@ -157,7 +177,7 @@ async function demo(then = 'title') { const turn = ++turnNo; mode = 'demo'; net 
 const mine = () => { const k = []; k[me] = sel.kart; return k; };
 async function start() {
   const turn = ++turnNo, T = await track(sel.course, turned()); if (turn !== turnNo) return; net = null; const others = DOGS.map((_, i) => i).filter(i => i !== sel.dog); for (let i = others.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [others[i], others[j]] = [others[j], others[i]]; }
-  const field = sel.trial ? [{ dog: sel.dog, human: true }] : [...others.slice(0, 7).map(d => ({ dog: d })), { dog: sel.dog, human: true }]; me = field.length - 1; G = createRace(T, seedHex(), field, { cls: sel.cls, trial: sel.trial }); rank(T, field); view.load(G, me, null, mine(), styleOf(prog)); raceOn(T);
+  const field = sel.trial ? [{ dog: sel.dog, human: true }] : [...others.slice(0, 7).map(d => ({ dog: d })), { dog: sel.dog, human: true, tune: parts() }]; me = field.length - 1; G = createRace(T, seedHex(), field, { cls: sel.cls, trial: sel.trial }); rank(T, field); view.load(G, me, null, mine(), styleOf(prog)); raceOn(T);
 }
 // ---------- the arcade's leaderboards (time trials) ----------
 /** The arcade lives next door on the same site. Without it (a local copy, say) the game simply has no leaderboards. */
@@ -197,13 +217,13 @@ function results() {
 if (!pref.name) pref.name = 'Racer ' + (10 + Math.floor(Math.random() * 90));
 const typed = () => { const v = $('fName').value.replace(/\s+/g, ' ').trim().slice(0, 14); if (v) { pref.name = v; savePref(); } $('fName').value = pref.name; };
 function joinRoom(code) {
-  room?.leave(); room = new Room(code, () => ({ n: pref.name, dog: sel.dog, kart: sel.kart }), { change: drawLobby, go: startOnline, race: m => queue.push(m), stop: () => { if (net) lobby('The host ended the race.'); }, no: () => { $('lSay').textContent = 'Somebody has an older version of the game. Everybody: reload the page.'; },
+  room?.leave(); room = new Room(code, () => ({ n: pref.name, dog: sel.dog, kart: sel.kart, tune: sel.tune }), { change: drawLobby, go: startOnline, race: m => queue.push(m), stop: () => { if (net) lobby('The host ended the race.'); }, no: () => { $('lSay').textContent = 'Somebody has an older version of the game. Everybody: reload the page.'; },
     closed: why => { room = null; const f = () => { stack = ['title']; show('friends'); $('fSay').textContent = why + '.'; }; if (net) demo('friends').then(f); else f(); } }); stack = []; $('lSay').dataset.note = ''; show('lobby'); drawLobby();
 }
 function leaveRoom() { room?.leave(); room = null; queue = []; }
 function lobby(note) { $('hud').hidden = true; $('lSay').dataset.note = note || ''; if (net) demo('lobby').then(drawLobby); else { show('lobby'); drawLobby(); } }
 function drawLobby() {
-  if (!room) return; $('lCode').textContent = pretty(room.code); const H = room.isHost; $('lCourse').value = room.set.course; $('lCls').value = room.set.cls; $('lCourse').disabled = $('lCls').disabled = !H; $('bMyDog').textContent = look(DOGS[sel.dog]).name; $('bMyKart').textContent = KARTS[sel.kart].name;
+  if (!room) return; $('lCode').textContent = pretty(room.code); const H = room.isHost; $('lCourse').value = room.set.course; $('lCls').value = room.set.cls; $('lTune').value = room.set.tune ? '1' : ''; $('lCourse').disabled = $('lCls').disabled = $('lTune').disabled = !H; $('myParts').hidden = !room.set.tune; $('bMyTune').textContent = partNames(sel.tune); $('bMyDog').textContent = look(DOGS[sel.dog]).name; $('bMyKart').textContent = KARTS[sel.kart].name;
   $('lList').replaceChildren(...Array.from({ length: room.max }, (_, i) => { const p = room.list[i], li = el('li', p ? (p.id === room.id ? 'me' : '') : 'free'); if (!p) { li.append(el('i'), el('span', '', 'Computer')); return li; } const im = el('img'); im.src = pics.dogs[DOGS[p.dog].id]; im.alt = ''; const s = el('span', '', p.n); s.append(el('small', '', look(DOGS[p.dog]).name + (p.id === room.host ? ', host' : ''))); li.append(im, s); return li; }));
   const host = room.list.find(p => p.id === room.host), note = $('lSay').dataset.note; $('lSay').textContent = room.state === 'wait' ? 'Connecting…' : room.state === 'lost' ? 'No connection. Trying again…' : room.race ? 'A race is running. You are in the next one.' : note ? note : H ? (room.list.length > 1 ? 'You are the host: pick a course and start.' : 'Send the link to friends, or start with computer dogs.') : `Waiting for ${host?.n || 'the host'} to start.`;
   $('bBegin').hidden = !H; $('bBegin').disabled = room.state !== 'on'; $('bBegin').textContent = room.race ? 'End that race' : 'Start race';
@@ -215,7 +235,7 @@ async function startOnline(g, log) {
 }
 function buildRooms() {
   $('bOnline').hidden = !SERVER; $('fName').value = pref.name; $('fName').onchange = typed; for (const C of COURSES) if (C.ready) { const o = el('option', '', C.name); o.value = C.id; o.disabled = locked(C); $('lCourse').append(o); } CLASSES.forEach((c, i) => { const o = el('option', '', c.name); o.value = i; $('lCls').append(o); });
-  $('lCourse').onchange = $('lCls').onchange = () => room?.send({ t: 'set', course: $('lCourse').value, cls: +$('lCls').value });
+  $('lCourse').onchange = $('lCls').onchange = $('lTune').onchange = () => room?.send({ t: 'set', course: $('lCourse').value, cls: +$('lCls').value, tune: !!$('lTune').value });
   const join = () => { const c = cleanCode($('fCode').value); if (!c) { $('fSay').textContent = 'A room code has 8 letters and numbers, like ABCD-2345.'; return; } typed(); $('fCode').blur(); joinRoom(c); };
   $('bOnline').onclick = () => { $('fSay').textContent = ''; go('friends'); }; $('bNew').onclick = () => { typed(); joinRoom(newCode()); }; $('bJoin').onclick = join; $('fCode').onkeydown = e => { if (e.key === 'Enter') join(); }; $('fName').onkeydown = e => { if (e.key === 'Enter') $('fName').blur(); };
   $('bLeave').onclick = () => { leaveRoom(); stack = []; show('title'); }; $('bMyDog').onclick = () => { pickDog(sel.dog); go('dogs'); }; $('bMyKart').onclick = () => { pickKart(sel.kart); go('karts'); }; $('bBegin').onclick = () => room?.send({ t: room.race ? 'stop' : 'go' });

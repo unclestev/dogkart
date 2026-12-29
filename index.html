@@ -67,9 +67,14 @@
       <aside><div class="turn" id="turn"></div><div class="info"><h3 id="dName"></h3><p id="dNote"></p><dl id="dStats"></dl><button class="sign go" id="bDog">Choose</button></div></aside></div>
   </section>
   <section id="karts" hidden>
-    <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Pick your kart</h2></header>
+    <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Pick your kart</h2><button class="sign sm" id="bTune">Tune it</button></header>
     <div class="pick"><div class="grid" id="kartGrid"></div>
-      <aside><div class="turn" id="turnK"></div><div class="info"><h3 id="kName"></h3><p id="kNote"></p><p class="fine">Karts are for looks. Speed and handling come from your dog.</p><button class="sign go" id="bKart">Choose</button></div></aside></div>
+      <aside><div class="turn" id="turnK"></div><div class="info"><h3 id="kName"></h3><p id="kNote"></p><p class="fine" id="kFine"></p><button class="sign go" id="bKart">Choose</button></div></aside></div>
+  </section>
+  <section id="tune" hidden>
+    <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Tune your kart</h2></header>
+    <div class="cols"><div id="parts"></div>
+      <div class="gauge"><h3 id="uName"></h3><dl id="uStats"></dl><p class="say" id="uSay"></p><button class="sign go" id="bTuned">Done</button></div></div>
   </section>
   <section id="courses" hidden>
     <header><button class="sign alt sm" data-back>Back</button><h2 class="sign">Pick a course</h2></header>
@@ -88,7 +93,7 @@
   <section id="lobby" hidden>
     <header><button class="sign alt sm" id="bLeave">Leave</button><h2 class="sign"><span>Room </span><b id="lCode"></b></h2><button class="sign sm" id="bShare">Send link</button></header>
     <div class="cols"><ol class="who" id="lList"></ol>
-      <div class="opts"><label>Course<select id="lCourse"></select></label><label>Speed<select id="lCls"></select></label><div class="o">Your dog<button id="bMyDog"></button></div><div class="o">Your kart<button id="bMyKart"></button></div><p class="say" id="lSay" role="status"></p></div></div>
+      <div class="opts"><label>Course<select id="lCourse"></select></label><label>Speed<select id="lCls"></select></label><label>Karts<select id="lTune"><option value="">All stock</option><option value="1">Tuned</option></select></label><div class="o">Your dog<button id="bMyDog"></button></div><div class="o">Your kart<button id="bMyKart"></button></div><div class="o" id="myParts">Your parts<button id="bMyTune"></button></div><p class="say" id="lSay" role="status"></p></div></div>
     <div class="row"><span></span><button class="sign go" id="bBegin">Start race</button></div>
   </section>
   <section id="trophies" hidden>
