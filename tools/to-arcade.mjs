@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { COURSES } from '../js/courses.js';
 const me = fileURLToPath(new URL('..', import.meta.url)), args = process.argv.slice(2), check = args.includes('--check'), to = (args.find(a => !a.startsWith('--')) || me + '../arcade') + '/dogkart/';
 if (!existsSync(to + '../games.js')) { console.error('No arcade at', to + '..'); process.exit(1); }
-const files = [['arcade/verify.js', 'verify.js'], ...['sim', 'tune', 'hazards', 'track', 'dmath', 'dogs', 'replay'].map(n => [`js/${n}.js`, `js/${n}.js`]), ...COURSES.map(c => [`js/tracks/${c.id}.js`, `js/tracks/${c.id}.js`])], text = f => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : null); let old = 0;
+const files = [['arcade/verify.js', 'verify.js'], ['img/favicon.svg', 'icon.svg'], ...['sim', 'tune', 'hazards', 'track', 'dmath', 'dogs', 'replay'].map(n => [`js/${n}.js`, `js/${n}.js`]), ...COURSES.map(c => [`js/tracks/${c.id}.js`, `js/tracks/${c.id}.js`])], text = f => (existsSync(f) ? readFileSync(f, 'utf8').replace(/\r\n/g, '\n') : null); let old = 0;
 mkdirSync(to + 'js/tracks', { recursive: true });
 for (const [a, b] of files) if (text(me + a) !== text(to + b)) { old++; if (!check) writeFileSync(to + b, text(me + a)); }
 console.log(check ? (old ? `${old} files in the arcade are out of date` : 'the arcade is up to date') : `${old} files copied`); process.exit(check && old ? 1 : 0);
